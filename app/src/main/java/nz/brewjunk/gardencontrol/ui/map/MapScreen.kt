@@ -1,11 +1,15 @@
 package nz.brewjunk.gardencontrol.ui.map
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.FileProvider
+import java.io.File
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -38,6 +42,9 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.OpenWith
+import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material3.AlertDialog
@@ -80,11 +87,13 @@ import nz.brewjunk.gardencontrol.data.local.PlantWithDueCount
 import nz.brewjunk.gardencontrol.data.local.PropertyEntity
 import nz.brewjunk.gardencontrol.data.map.GeoLocationResult
 import nz.brewjunk.gardencontrol.data.model.CanopySize
+import nz.brewjunk.gardencontrol.data.model.CareLogType
 import nz.brewjunk.gardencontrol.data.model.PlantArchetype
 import nz.brewjunk.gardencontrol.data.model.PropertyType
 import nz.brewjunk.gardencontrol.data.model.TaskType
 import nz.brewjunk.gardencontrol.di.AppContainer
 import nz.brewjunk.gardencontrol.domain.AerialTileProvider
+import nz.brewjunk.gardencontrol.domain.NormalizedMapPoint
 import nz.brewjunk.gardencontrol.domain.PixelCropRect
 import nz.brewjunk.gardencontrol.ui.components.BotanicalEmptyState
 import nz.brewjunk.gardencontrol.ui.components.BotanicalIllustration
@@ -92,6 +101,18 @@ import nz.brewjunk.gardencontrol.ui.components.JournalCard
 import nz.brewjunk.gardencontrol.ui.theme.GardenControlTheme
 import nz.brewjunk.gardencontrol.ui.theme.LocalBotanicalColors
 import java.time.LocalDate
+
+private enum class PlantPhotoCaptureMode { PROGRESS_PHOTO, HEALTH_RECHECK }
+
+private fun createPlantTempPhotoUri(context: Context): Uri {
+    val dir = File(context.cacheDir, "camera").apply { mkdirs() }
+    val file = File(dir, "plant_${System.currentTimeMillis()}.jpg")
+    return FileProvider.getUriForFile(
+        context,
+        "${context.packageName}.fileprovider",
+        file,
+    )
+}
 
 @Composable
 fun MapScreen(
@@ -102,6 +123,34 @@ fun MapScreen(
     val viewModel: MapViewModel = viewModel(factory = MapViewModel.factory(appContainer))
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
+
+    var pendingPhotoChooserMode by remember { mutableStateOf<PlantPhotoCaptureMode?>(null) }
+    var activePhotoCaptureMode by remember { mutableStateOf(PlantPhotoCaptureMode.PROGRESS_PHOTO) }
+    var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
+
+    val plantGalleryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri != null) {
+            when (activePhotoCaptureMode) {
+                PlantPhotoCaptureMode.PROGRESS_PHOTO -> viewModel.addProgressPhoto(uri)
+                PlantPhotoCaptureMode.HEALTH_RECHECK -> viewModel.recheckPlantHealth(uri)
+            }
+        }
+    }
+
+    val plantCameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture(),
+    ) { success ->
+        val capturedUri = pendingCameraUri
+        pendingCameraUri = null
+        if (success && capturedUri != null) {
+            when (activePhotoCaptureMode) {
+                PlantPhotoCaptureMode.PROGRESS_PHOTO -> viewModel.addProgressPhoto(capturedUri)
+                PlantPhotoCaptureMode.HEALTH_RECHECK -> viewModel.recheckPlantHealth(capturedUri)
+            }
+        }
+    }
 
     val satellitePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
@@ -169,6 +218,18 @@ fun MapScreen(
         onAddPlantClick = {
             uiState.activeProperty?.id?.let(onAddPlantClick)
         },
+        onAddProgressPhotoClick = { pendingPhotoChooserMode = PlantPhotoCaptureMode.PROGRESS_PHOTO },
+        onRecheckHealthClick = { pendingPhotoChooserMode = PlantPhotoCaptureMode.HEALTH_RECHECK },
+        onDismissHealthRecheckError = viewModel::dismissHealthRecheckError,
+        onMarkTaskDone = viewModel::markTaskDone,
+        onAddQuickCareLog = viewModel::addQuickCareLog,
+        onStartMovingSelectedPlant = viewModel::startMovingSelectedPlant,
+        onUpdateMoveDraftPin = viewModel::updateMoveDraftPin,
+        onCancelMovingPlant = viewModel::cancelMovingPlant,
+        onConfirmMovePlant = viewModel::confirmMovePlant,
+        onRequestDeletePlant = viewModel::requestDeletePlant,
+        onCancelDeletePlant = viewModel::cancelDeletePlant,
+        onConfirmDeletePlant = viewModel::confirmDeletePlant,
         onDismissMapGenerationError = viewModel::dismissMapGenerationError,
         onDismissStatusMessage = viewModel::dismissStatusMessage,
         onDismissErrorMessage = viewModel::dismissErrorMessage,
@@ -185,6 +246,69 @@ fun MapScreen(
         onConfirmDeleteProperty = viewModel::confirmDeleteProperty,
         modifier = modifier,
     )
+
+    if (pendingPhotoChooserMode != null) {
+        val mode = pendingPhotoChooserMode!!
+        AlertDialog(
+            onDismissRequest = { pendingPhotoChooserMode = null },
+            title = {
+                Text(
+                    if (mode == PlantPhotoCaptureMode.HEALTH_RECHECK) {
+                        "Re-check Health Photo"
+                    } else {
+                        "Add Progress Photo"
+                    },
+                )
+            },
+            text = {
+                Text(
+                    if (mode == PlantPhotoCaptureMode.HEALTH_RECHECK) {
+                        "Take a fresh close-up or pick a photo so Gemini can assess current health using your shed supplies."
+                    } else {
+                        "Capture a new photo or choose one from your gallery to add to this plant's journal."
+                    },
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingPhotoChooserMode = null
+                        activePhotoCaptureMode = mode
+                        val uri = createPlantTempPhotoUri(context)
+                        pendingCameraUri = uri
+                        plantCameraLauncher.launch(uri)
+                    },
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.PhotoCamera,
+                        contentDescription = null,
+                        modifier = Modifier.size(17.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Camera")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        pendingPhotoChooserMode = null
+                        activePhotoCaptureMode = mode
+                        plantGalleryLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                        )
+                    },
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.PhotoLibrary,
+                        contentDescription = null,
+                        modifier = Modifier.size(17.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Gallery")
+                }
+            },
+        )
+    }
 }
 
 @Composable
@@ -208,6 +332,18 @@ internal fun MapScreenContent(
     onTogglePeekSatellite: () -> Unit,
     onSelectPlant: (Long?) -> Unit,
     onAddPlantClick: () -> Unit,
+    onAddProgressPhotoClick: () -> Unit = {},
+    onRecheckHealthClick: () -> Unit = {},
+    onDismissHealthRecheckError: () -> Unit = {},
+    onMarkTaskDone: (Long) -> Unit = {},
+    onAddQuickCareLog: (CareLogType, String, String?, Long?) -> Unit = { _, _, _, _ -> },
+    onStartMovingSelectedPlant: () -> Unit = {},
+    onUpdateMoveDraftPin: (NormalizedMapPoint) -> Unit = {},
+    onCancelMovingPlant: () -> Unit = {},
+    onConfirmMovePlant: () -> Unit = {},
+    onRequestDeletePlant: (PlantEntity) -> Unit = {},
+    onCancelDeletePlant: () -> Unit = {},
+    onConfirmDeletePlant: () -> Unit = {},
     onDismissMapGenerationError: () -> Unit,
     onDismissStatusMessage: () -> Unit,
     onDismissErrorMessage: () -> Unit,
@@ -241,6 +377,7 @@ internal fun MapScreenContent(
     }
 
     val activeProperty = uiState.activeProperty
+    val isMovingPlant = uiState.movingPlant != null
     val selectedPlant = remember(uiState.plants, uiState.selectedPlantId) {
         uiState.plants.firstOrNull { it.plant.id == uiState.selectedPlantId }
     }
@@ -352,13 +489,23 @@ internal fun MapScreenContent(
                     mapAspectRatio = activeProperty.mapAspectRatio,
                     markers = mapMarkers,
                     peekSatellite = uiState.peekSatellite,
-                    selectedPlantId = uiState.selectedPlantId,
+                    selectedPlantId = uiState.movingPlant?.id ?: uiState.selectedPlantId,
+                    draftPin = uiState.moveDraftPin,
                     fullBleed = true,
                     overlayTopPadding = statusBarTop + 74.dp,
                     overlayBottomPadding = navBarBottom + 152.dp,
                     onTogglePeekSatellite = onTogglePeekSatellite,
-                    onMarkerClick = { marker -> onSelectPlant(marker.id) },
-                    onClearSelection = { onSelectPlant(null) },
+                    onMarkerClick = { marker ->
+                        if (!isMovingPlant) {
+                            onSelectPlant(marker.id)
+                        }
+                    },
+                    onMapTap = if (isMovingPlant) onUpdateMoveDraftPin else null,
+                    onClearSelection = {
+                        if (!isMovingPlant) {
+                            onSelectPlant(null)
+                        }
+                    },
                     previewBackground = previewMapBackground,
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -393,6 +540,37 @@ internal fun MapScreenContent(
                 SeasonCompassBadge(
                     hemisphere = activeProperty?.hemisphere,
                 )
+            }
+
+            AnimatedVisibility(visible = uiState.movingPlant != null) {
+                val movingTarget = uiState.movingPlant
+                if (movingTarget != null) {
+                    JournalCard(
+                        accentColor = botanical.terracottaAccent,
+                        shadowElevation = 6.dp,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.OpenWith,
+                                contentDescription = null,
+                                tint = botanical.terracottaAccent,
+                            )
+                            Text(
+                                text = "Tap anywhere on the map to move ${movingTarget.nickname?.takeIf { it.isNotBlank() } ?: movingTarget.commonName}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
             }
 
             AnimatedVisibility(visible = uiState.isImportingSatellite || uiState.isGeneratingCartoonMap) {
@@ -449,47 +627,114 @@ internal fun MapScreenContent(
                 }
             }
 
-            AnimatedVisibility(visible = selectedPlant != null) {
-                if (selectedPlant != null) {
-                    SelectedPlantPreviewBar(
-                        plant = selectedPlant,
-                        onDismiss = { onSelectPlant(null) },
-                        modifier = Modifier.fillMaxWidth(),
+            if (isMovingPlant) {
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = botanical.floatingPillSurface,
+                    border = BorderStroke(1.dp, botanical.inkBorder),
+                    shadowElevation = 6.dp,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        OutlinedButton(onClick = onCancelMovingPlant) {
+                            Text("Cancel")
+                        }
+                        Button(
+                            onClick = onConfirmMovePlant,
+                            enabled = uiState.moveDraftPin != null,
+                        ) {
+                            Text("Save Position")
+                        }
+                    }
+                }
+            } else {
+                AnimatedVisibility(visible = selectedPlant != null && uiState.selectedPlantDetail == null) {
+                    if (selectedPlant != null) {
+                        SelectedPlantPreviewBar(
+                            plant = selectedPlant,
+                            onDismiss = { onSelectPlant(null) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+
+                if (hasAnyMap && selectedPlant == null) {
+                    val property = activeProperty!!
+                    val hasCartoon = !property.cartoonMapImagePath.isNullOrBlank()
+                    val hasSatellite = !property.satelliteImagePath.isNullOrBlank()
+
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        ExtendedFloatingActionButton(
+                            onClick = onAddPlantClick,
+                            shape = RoundedCornerShape(22.dp),
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.Add,
+                                    contentDescription = null,
+                                )
+                            },
+                            text = { Text("Add Plant") },
+                            modifier = Modifier.align(Alignment.CenterEnd),
+                        )
+                    }
+
+                    FloatingMapActionPill(
+                        hasCartoon = hasCartoon,
+                        hasSatellite = hasSatellite,
+                        isBusy = uiState.isImportingSatellite || uiState.isGeneratingCartoonMap,
+                        onFindSatelliteClick = onOpenAerialFinderClick,
+                        onGenerateCartoonMapClick = onGenerateCartoonMapClick,
                     )
                 }
-            }
-
-            if (hasAnyMap && selectedPlant == null) {
-                val property = activeProperty!!
-                val hasCartoon = !property.cartoonMapImagePath.isNullOrBlank()
-                val hasSatellite = !property.satelliteImagePath.isNullOrBlank()
-
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    ExtendedFloatingActionButton(
-                        onClick = onAddPlantClick,
-                        shape = RoundedCornerShape(22.dp),
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Rounded.Add,
-                                contentDescription = null,
-                            )
-                        },
-                        text = { Text("Add Plant") },
-                        modifier = Modifier.align(Alignment.CenterEnd),
-                    )
-                }
-
-                FloatingMapActionPill(
-                    hasCartoon = hasCartoon,
-                    hasSatellite = hasSatellite,
-                    isBusy = uiState.isImportingSatellite || uiState.isGeneratingCartoonMap,
-                    onFindSatelliteClick = onOpenAerialFinderClick,
-                    onGenerateCartoonMapClick = onGenerateCartoonMapClick,
-                )
             }
         }
+    }
+
+    if (uiState.selectedPlantDetail != null && !isMovingPlant) {
+        PlantDetailSheet(
+            detail = uiState.selectedPlantDetail,
+            shedItems = uiState.shedItems,
+            isAddingPhoto = uiState.isAddingPlantPhoto,
+            isRecheckingHealth = uiState.isRecheckingHealth,
+            healthRecheckError = uiState.healthRecheckError,
+            onDismiss = { onSelectPlant(null) },
+            onAddPhotoClick = onAddProgressPhotoClick,
+            onRecheckHealthClick = onRecheckHealthClick,
+            onDismissHealthRecheckError = onDismissHealthRecheckError,
+            onMarkTaskDone = onMarkTaskDone,
+            onAddQuickLog = onAddQuickCareLog,
+            onMoveOnMapClick = onStartMovingSelectedPlant,
+            onDeletePlantClick = { onRequestDeletePlant(uiState.selectedPlantDetail.plant) },
+        )
+    }
+
+    if (uiState.plantPendingDelete != null) {
+        val target = uiState.plantPendingDelete
+        val displayName = target.nickname?.takeIf { it.isNotBlank() } ?: target.commonName
+        AlertDialog(
+            onDismissRequest = onCancelDeletePlant,
+            title = { Text("Remove $displayName?") },
+            text = {
+                Text(
+                    "This removes $displayName, its care tasks, logs, and all saved local photos from your garden. This cannot be undone.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = onConfirmDeletePlant) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onCancelDeletePlant) {
+                    Text("Cancel")
+                }
+            },
+        )
     }
 
     if (uiState.aerialFinder.isOpen && activeProperty != null) {

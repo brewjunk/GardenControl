@@ -20,20 +20,30 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import nz.brewjunk.gardencontrol.data.ai.AiConfig
 import nz.brewjunk.gardencontrol.data.ai.MapCartoonizerService
+import nz.brewjunk.gardencontrol.data.ai.PlantAiService
+import nz.brewjunk.gardencontrol.data.ai.PlantHealthRecheckContext
 import nz.brewjunk.gardencontrol.data.local.GardenJsonCodec
 import nz.brewjunk.gardencontrol.data.local.ImageBucket
 import nz.brewjunk.gardencontrol.data.local.LocalImageStore
+import nz.brewjunk.gardencontrol.data.local.PlantDetailRecord
+import nz.brewjunk.gardencontrol.data.local.PlantEntity
 import nz.brewjunk.gardencontrol.data.local.PlantWithDueCount
 import nz.brewjunk.gardencontrol.data.local.PropertyEntity
+import nz.brewjunk.gardencontrol.data.local.ShedItemEntity
 import nz.brewjunk.gardencontrol.data.map.AerialTileFetcher
 import nz.brewjunk.gardencontrol.data.map.GeoLocationResult
+import nz.brewjunk.gardencontrol.data.model.CareLogType
 import nz.brewjunk.gardencontrol.data.model.PropertyType
 import nz.brewjunk.gardencontrol.data.model.TaskType
 import nz.brewjunk.gardencontrol.data.repository.PlantRepository
 import nz.brewjunk.gardencontrol.data.repository.PropertyRepository
+import nz.brewjunk.gardencontrol.data.repository.ScheduleRepository
+import nz.brewjunk.gardencontrol.data.repository.ShedRepository
 import nz.brewjunk.gardencontrol.di.AppContainer
 import nz.brewjunk.gardencontrol.domain.AerialTileProvider
+import nz.brewjunk.gardencontrol.domain.NormalizedMapPoint
 import nz.brewjunk.gardencontrol.domain.PixelCropRect
+import nz.brewjunk.gardencontrol.domain.TaskScheduleCalculator
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -134,6 +144,14 @@ data class MapUiState(
     val activeProperty: PropertyEntity? = null,
     val plants: List<PlantWithDueCount> = emptyList(),
     val selectedPlantId: Long? = null,
+    val selectedPlantDetail: PlantDetailRecord? = null,
+    val shedItems: List<ShedItemEntity> = emptyList(),
+    val movingPlant: PlantEntity? = null,
+    val moveDraftPin: NormalizedMapPoint? = null,
+    val plantPendingDelete: PlantEntity? = null,
+    val isAddingPlantPhoto: Boolean = false,
+    val isRecheckingHealth: Boolean = false,
+    val healthRecheckError: String? = null,
     val peekSatellite: Boolean = false,
     val isImportingSatellite: Boolean = false,
     val isGeneratingCartoonMap: Boolean = false,
@@ -149,7 +167,12 @@ data class MapUiState(
 }
 
 private data class MapOverlayTransientState(
-    val selectedPlantId: Long? = null,
+    val movingPlant: PlantEntity? = null,
+    val moveDraftPin: NormalizedMapPoint? = null,
+    val plantPendingDelete: PlantEntity? = null,
+    val isAddingPlantPhoto: Boolean = false,
+    val isRecheckingHealth: Boolean = false,
+    val healthRecheckError: String? = null,
     val peekSatellite: Boolean = false,
     val isImportingSatellite: Boolean = false,
     val isGeneratingCartoonMap: Boolean = false,
@@ -165,14 +188,19 @@ private data class MapOverlayTransientState(
 class MapViewModel(
     private val propertyRepository: PropertyRepository,
     private val plantRepository: PlantRepository,
+    private val scheduleRepository: ScheduleRepository,
+    private val shedRepository: ShedRepository,
     private val imageStore: LocalImageStore,
     private val mapCartoonizerService: MapCartoonizerService,
+    private val plantAiService: PlantAiService,
     private val aerialTileFetcher: AerialTileFetcher,
 ) : ViewModel() {
     private val selectedPropertyId = MutableStateFlow<Long?>(null)
+    private val selectedPlantIdFlow = MutableStateFlow<Long?>(null)
     private val transientState = MutableStateFlow(MapOverlayTransientState())
     private var cartoonizeJob: Job? = null
     private var aerialFetchJob: Job? = null
+    private var healthRecheckJob: Job? = null
 
     private val propertiesFlow = propertyRepository.observeProperties()
         .catch { error ->
@@ -194,7 +222,7 @@ class MapViewModel(
             } else {
                 plantRepository.observePlantsForProperty(
                     propertyId = propertyId,
-                    dueBeforeEpochMillis = endOfTodayEpochMillis(),
+                    dueBeforeEpochMillis = TaskScheduleCalculator.endOfDayEpochMillis(LocalDate.now()),
                 ).catch { error ->
                     transientState.update {
                         it.copy(errorMessage = error.message ?: "Unable to load plants for this property.")
@@ -204,14 +232,43 @@ class MapViewModel(
             }
         }
 
+    private val selectedPlantDetailFlow = selectedPlantIdFlow
+        .flatMapLatest { plantId ->
+            if (plantId == null) {
+                flowOf(null)
+            } else {
+                plantRepository.observePlantDetail(plantId)
+                    .catch { error ->
+                        transientState.update {
+                            it.copy(errorMessage = error.message ?: "Unable to load plant details.")
+                        }
+                        emit(null)
+                    }
+            }
+        }
+
+    private val shedItemsFlow = shedRepository.observeItems()
+        .catch { emit(emptyList()) }
+
+    private val plantDetailBundleFlow = combine(
+        selectedPlantIdFlow,
+        selectedPlantDetailFlow,
+        shedItemsFlow,
+    ) { selectedId, detail, shedItems ->
+        Triple(selectedId, detail, shedItems)
+    }
+
     val uiState: StateFlow<MapUiState> = combine(
         propertiesFlow,
         activePropertyFlow,
         plantsFlow,
+        plantDetailBundleFlow,
         transientState,
-    ) { properties, activeProperty, plants, transient ->
-        val validSelectedPlantId = transient.selectedPlantId
+    ) { properties, activeProperty, plants, detailBundle, transient ->
+        val (selectedId, detail, shedItems) = detailBundle
+        val validSelectedPlantId = selectedId
             ?.takeIf { id -> plants.any { it.plant.id == id } }
+        val validDetail = detail?.takeIf { it.plant.id == validSelectedPlantId }
         val canPeek = activeProperty?.cartoonMapImagePath != null &&
             activeProperty.satelliteImagePath != null
         MapUiState(
@@ -219,6 +276,14 @@ class MapViewModel(
             activeProperty = activeProperty,
             plants = plants,
             selectedPlantId = validSelectedPlantId,
+            selectedPlantDetail = validDetail,
+            shedItems = shedItems,
+            movingPlant = transient.movingPlant,
+            moveDraftPin = transient.moveDraftPin,
+            plantPendingDelete = transient.plantPendingDelete,
+            isAddingPlantPhoto = transient.isAddingPlantPhoto,
+            isRecheckingHealth = transient.isRecheckingHealth,
+            healthRecheckError = transient.healthRecheckError,
             peekSatellite = transient.peekSatellite && canPeek,
             isImportingSatellite = transient.isImportingSatellite,
             isGeneratingCartoonMap = transient.isGeneratingCartoonMap,
@@ -238,10 +303,17 @@ class MapViewModel(
     fun selectProperty(propertyId: Long) {
         if (selectedPropertyId.value == propertyId) return
         cartoonizeJob?.cancel()
+        healthRecheckJob?.cancel()
         selectedPropertyId.value = propertyId
+        selectedPlantIdFlow.value = null
         transientState.update {
             it.copy(
-                selectedPlantId = null,
+                movingPlant = null,
+                moveDraftPin = null,
+                plantPendingDelete = null,
+                isAddingPlantPhoto = false,
+                isRecheckingHealth = false,
+                healthRecheckError = null,
                 peekSatellite = false,
                 isGeneratingCartoonMap = false,
                 mapGenerationError = null,
@@ -250,7 +322,357 @@ class MapViewModel(
     }
 
     fun selectPlant(plantId: Long?) {
-        transientState.update { it.copy(selectedPlantId = plantId) }
+        if (selectedPlantIdFlow.value == plantId) return
+        healthRecheckJob?.cancel()
+        selectedPlantIdFlow.value = plantId
+        transientState.update {
+            it.copy(
+                isRecheckingHealth = false,
+                healthRecheckError = null,
+            )
+        }
+    }
+
+    fun markTaskDone(taskId: Long, notes: String = "") {
+        viewModelScope.launch {
+            runCatching {
+                scheduleRepository.markTaskDone(
+                    taskId = taskId,
+                    notes = notes,
+                )
+            }.onSuccess {
+                transientState.update {
+                    it.copy(statusMessage = "Task marked done and next date updated.")
+                }
+            }.onFailure { error ->
+                transientState.update {
+                    it.copy(errorMessage = error.message ?: "Could not complete task.")
+                }
+            }
+        }
+    }
+
+    fun addQuickCareLog(
+        logType: CareLogType,
+        notes: String,
+        harvestYield: String? = null,
+        shedItemUsedId: Long? = null,
+    ) {
+        val plant = uiState.value.selectedPlantDetail?.plant ?: return
+        val trimmedNotes = notes.trim()
+        val trimmedYield = harvestYield?.trim()?.takeIf { it.isNotEmpty() }
+        if (trimmedNotes.isEmpty() && trimmedYield == null) return
+
+        viewModelScope.launch {
+            runCatching {
+                plantRepository.addCareLog(
+                    plantId = plant.id,
+                    logType = logType,
+                    notes = trimmedNotes.ifEmpty { "Logged harvest: $trimmedYield" },
+                    shedItemUsedId = shedItemUsedId,
+                    harvestYield = trimmedYield,
+                )
+            }.onSuccess {
+                val label = when (logType) {
+                    CareLogType.HARVEST -> "Harvest logged."
+                    CareLogType.HEALTH_CHECK -> "Health note logged."
+                    else -> "Note added."
+                }
+                transientState.update { it.copy(statusMessage = label) }
+            }.onFailure { error ->
+                transientState.update {
+                    it.copy(errorMessage = error.message ?: "Unable to save care log.")
+                }
+            }
+        }
+    }
+
+    fun addProgressPhoto(uri: Uri, caption: String? = null) {
+        val plant = uiState.value.selectedPlantDetail?.plant ?: return
+        val isFirstPhoto = uiState.value.selectedPlantDetail?.photos.isNullOrEmpty()
+        transientState.update { it.copy(isAddingPlantPhoto = true) }
+        viewModelScope.launch {
+            runCatching {
+                val saved = imageStore.saveFromUri(
+                    uri = uri,
+                    bucket = ImageBucket.PLANTS,
+                    prefix = "plant_${plant.id}",
+                    maxDimensionPx = AiConfig.MAX_PHOTO_DIMENSION_PX,
+                )
+                plantRepository.addPlantPhoto(
+                    plantId = plant.id,
+                    filePath = saved.absolutePath,
+                    isPrimary = isFirstPhoto,
+                    caption = caption?.trim()?.takeIf { it.isNotEmpty() },
+                )
+            }.onSuccess {
+                transientState.update {
+                    it.copy(
+                        isAddingPlantPhoto = false,
+                        statusMessage = "Progress photo added.",
+                    )
+                }
+            }.onFailure { error ->
+                transientState.update {
+                    it.copy(
+                        isAddingPlantPhoto = false,
+                        errorMessage = error.message ?: "Could not save photo.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun deletePlantPhoto(photoId: Long) {
+        viewModelScope.launch {
+            runCatching {
+                plantRepository.deletePlantPhoto(photoId)
+            }.onFailure { error ->
+                transientState.update {
+                    it.copy(errorMessage = error.message ?: "Could not remove photo.")
+                }
+            }
+        }
+    }
+
+    fun recheckPlantHealth(uri: Uri) {
+        val detail = uiState.value.selectedPlantDetail ?: return
+        val property = uiState.value.activeProperty ?: return
+        val plant = detail.plant
+        val isFirstPhoto = detail.photos.isEmpty()
+
+        healthRecheckJob?.cancel()
+        transientState.update {
+            it.copy(
+                isRecheckingHealth = true,
+                healthRecheckError = null,
+            )
+        }
+
+        healthRecheckJob = viewModelScope.launch {
+            try {
+                val saved = imageStore.saveFromUri(
+                    uri = uri,
+                    bucket = ImageBucket.PLANTS,
+                    prefix = "health_${plant.id}",
+                    maxDimensionPx = AiConfig.MAX_PHOTO_DIMENSION_PX,
+                )
+                val bitmap = imageStore.loadBitmap(
+                    absolutePath = saved.absolutePath,
+                    maxDimensionPx = AiConfig.MAX_PHOTO_DIMENSION_PX,
+                )
+                if (bitmap == null) {
+                    plantRepository.addPlantPhoto(
+                        plantId = plant.id,
+                        filePath = saved.absolutePath,
+                        isPrimary = isFirstPhoto,
+                        caption = "Health check photo",
+                    )
+                    transientState.update {
+                        it.copy(
+                            isRecheckingHealth = false,
+                            healthRecheckError = "Photo saved, but it could not be decoded for AI analysis.",
+                        )
+                    }
+                    return@launch
+                }
+
+                val availableShedItems = shedRepository.getAvailableItems()
+                val recheckResult = try {
+                    plantAiService.recheckPlantHealth(
+                        bitmap = bitmap,
+                        context = PlantHealthRecheckContext(
+                            plantCommonName = plant.commonName,
+                            scientificName = plant.scientificName,
+                            previousHealthStatus = plant.healthStatus,
+                            previousSummary = plant.aiSummary,
+                            sunNeeds = plant.sunNeeds,
+                            waterNeeds = plant.waterNeeds,
+                            soilNeeds = plant.soilNeeds,
+                            pruningGuide = plant.pruningGuide,
+                            feedingGuide = plant.feedingGuide,
+                            propertyName = property.name,
+                            propertyType = property.propertyType,
+                            hemisphere = property.hemisphere,
+                            climateZone = property.climateZone,
+                            currentMonth = LocalDate.now().monthValue,
+                            availableShedItems = availableShedItems,
+                        ),
+                    )
+                } finally {
+                    bitmap.recycle()
+                }
+
+                recheckResult
+                    .onSuccess { result ->
+                        val noteText = buildString {
+                            append(result.healthNote)
+                            if (result.careAdjustments.isNotBlank()) {
+                                append(" ")
+                                append(result.careAdjustments)
+                            }
+                            if (result.requiresPurchase && !result.suggestedProductNote.isNullOrBlank()) {
+                                append(" (Suggested: ")
+                                append(result.suggestedProductNote)
+                                append(")")
+                            }
+                        }
+
+                        plantRepository.addPlantPhoto(
+                            plantId = plant.id,
+                            filePath = saved.absolutePath,
+                            isPrimary = isFirstPhoto,
+                            caption = "Health check · ${result.healthStatus}",
+                            aiHealthNote = noteText,
+                        )
+                        plantRepository.addCareLog(
+                            plantId = plant.id,
+                            logType = CareLogType.HEALTH_CHECK,
+                            notes = noteText,
+                            shedItemUsedId = result.matchedShedItemId,
+                            photoPath = saved.absolutePath,
+                        )
+                        plantRepository.updatePlant(
+                            plant.copy(
+                                healthStatus = result.healthStatus,
+                                aiSummary = result.updatedSummary.ifBlank { plant.aiSummary },
+                            ),
+                        )
+                        transientState.update {
+                            it.copy(
+                                isRecheckingHealth = false,
+                                healthRecheckError = null,
+                                statusMessage = "Health updated: ${result.healthStatus}",
+                            )
+                        }
+                    }
+                    .onFailure { error ->
+                        // Keep the saved photo even when offline / AI fails so the user doesn't lose it.
+                        plantRepository.addPlantPhoto(
+                            plantId = plant.id,
+                            filePath = saved.absolutePath,
+                            isPrimary = isFirstPhoto,
+                            caption = "Health check photo (offline)",
+                        )
+                        transientState.update {
+                            it.copy(
+                                isRecheckingHealth = false,
+                                healthRecheckError = error.message
+                                    ?: "AI health re-check unavailable right now. Your photo was saved.",
+                            )
+                        }
+                    }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                transientState.update {
+                    it.copy(
+                        isRecheckingHealth = false,
+                        healthRecheckError = e.message
+                            ?: "Unable to re-check plant health right now.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun dismissHealthRecheckError() {
+        transientState.update { it.copy(healthRecheckError = null) }
+    }
+
+    fun startMovingSelectedPlant() {
+        val plant = uiState.value.selectedPlantDetail?.plant ?: return
+        selectedPlantIdFlow.value = null
+        transientState.update {
+            it.copy(
+                movingPlant = plant,
+                moveDraftPin = NormalizedMapPoint(plant.mapX, plant.mapY),
+                healthRecheckError = null,
+            )
+        }
+    }
+
+    fun updateMoveDraftPin(point: NormalizedMapPoint) {
+        transientState.update {
+            if (it.movingPlant == null) it else it.copy(moveDraftPin = point)
+        }
+    }
+
+    fun cancelMovingPlant() {
+        transientState.update {
+            it.copy(
+                movingPlant = null,
+                moveDraftPin = null,
+            )
+        }
+    }
+
+    fun confirmMovePlant() {
+        val plant = transientState.value.movingPlant ?: return
+        val draft = transientState.value.moveDraftPin ?: return
+        transientState.update {
+            it.copy(
+                movingPlant = null,
+                moveDraftPin = null,
+            )
+        }
+        viewModelScope.launch {
+            runCatching {
+                plantRepository.movePlant(
+                    plantId = plant.id,
+                    mapX = draft.mapX,
+                    mapY = draft.mapY,
+                )
+            }.onSuccess {
+                transientState.update {
+                    it.copy(statusMessage = "Moved ${plant.nickname?.takeIf(String::isNotBlank) ?: plant.commonName}.")
+                }
+            }.onFailure { error ->
+                transientState.update {
+                    it.copy(errorMessage = error.message ?: "Unable to move plant.")
+                }
+            }
+        }
+    }
+
+    fun requestDeletePlant(plant: PlantEntity) {
+        transientState.update { it.copy(plantPendingDelete = plant) }
+    }
+
+    fun cancelDeletePlant() {
+        transientState.update { it.copy(plantPendingDelete = null) }
+    }
+
+    fun confirmDeletePlant() {
+        val target = transientState.value.plantPendingDelete ?: return
+        healthRecheckJob?.cancel()
+        transientState.update {
+            it.copy(
+                plantPendingDelete = null,
+                movingPlant = it.movingPlant?.takeUnless { moving -> moving.id == target.id },
+                moveDraftPin = if (it.movingPlant?.id == target.id) null else it.moveDraftPin,
+                isRecheckingHealth = false,
+                healthRecheckError = null,
+            )
+        }
+        if (selectedPlantIdFlow.value == target.id) {
+            selectedPlantIdFlow.value = null
+        }
+        viewModelScope.launch {
+            runCatching {
+                plantRepository.deletePlant(target.id)
+            }.onSuccess {
+                transientState.update {
+                    it.copy(
+                        statusMessage = "Removed ${target.nickname?.takeIf(String::isNotBlank) ?: target.commonName}.",
+                    )
+                }
+            }.onFailure { error ->
+                transientState.update {
+                    it.copy(errorMessage = error.message ?: "Could not delete plant.")
+                }
+            }
+        }
     }
 
     fun togglePeekSatellite() {
@@ -378,9 +800,11 @@ class MapViewModel(
                 if (selectedPropertyId.value == target.id) {
                     selectedPropertyId.value = null
                 }
+                selectedPlantIdFlow.value = null
                 transientState.update {
                     it.copy(
-                        selectedPlantId = null,
+                        movingPlant = null,
+                        moveDraftPin = null,
                         peekSatellite = false,
                         mapGenerationError = null,
                         statusMessage = "Deleted ${target.name}.",
@@ -911,8 +1335,11 @@ class MapViewModel(
                     return MapViewModel(
                         propertyRepository = container.propertyRepository,
                         plantRepository = container.plantRepository,
+                        scheduleRepository = container.scheduleRepository,
+                        shedRepository = container.shedRepository,
                         imageStore = container.imageStore,
                         mapCartoonizerService = container.mapCartoonizerService,
+                        plantAiService = container.plantAiService,
                         aerialTileFetcher = container.aerialTileFetcher,
                     ) as T
                 }

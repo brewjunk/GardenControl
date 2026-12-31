@@ -60,13 +60,13 @@ Work through **one phase (or 1–2 tasks) at a time**. Run `.\gradlew.bat assemb
 
 \## Phase 6: Plant Overview Sheet, Progress Photos & Care Logs
 
-\- [ ] **6.1** Build `PlantDetailSheet` (animated `ModalBottomSheet` triggered when tapping a marker on the map): photo gallery, species/health header, care conditions grid, pruning & feeding routines, and shed-smart tips.
+\- [x] **6.1** Build `PlantDetailSheet` (animated `ModalBottomSheet` triggered when tapping a marker on the map): photo gallery, species/health header, care conditions grid, pruning & feeding routines, and shed-smart tips.
 
-\- [ ] **6.2** Add 1-tap **"Mark Done"** for plant tasks (inserts `CareLogEntity`, updates `lastCompletedAt` & `nextDueAt` via `TaskScheduleCalculator`), plus quick note/harvest logging and adding new progress photos.
+\- [x] **6.2** Add 1-tap **"Mark Done"** for plant tasks (inserts `CareLogEntity`, updates `lastCompletedAt` & `nextDueAt` via `TaskScheduleCalculator`), plus quick note/harvest logging and adding new progress photos.
 
-\- [ ] **6.3** Add **"Re-check Health"** (sends new photo + existing plant context + shed inventory to `gemini-4-neon` to update health status & care notes) and **"Move on Map"** / delete plant actions.
+\- [x] **6.3** Add **"Re-check Health"** (sends new photo + existing plant context + shed inventory to `gemini-4-neon` to update health status & care notes) and **"Move on Map"** / delete plant actions.
 
-\- [ ] **6.4** Verify build + unit tests pass.
+\- [x] **6.4** Verify build + unit tests pass.
 
 \## Phase 7: Timetable Screen & WorkManager Notifications
 

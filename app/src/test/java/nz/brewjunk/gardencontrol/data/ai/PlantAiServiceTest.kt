@@ -254,4 +254,77 @@ class PlantAiServiceTest {
         assertTrue(blankNameResult.isFailure)
         assertTrue(invalidJsonResult.isFailure)
     }
+
+    @Test
+    fun buildHealthRecheckPrompt_injectsPlantContextHemisphereAndAvailableShedItems() {
+        val prompt = buildHealthRecheckPrompt(
+            PlantHealthRecheckContext(
+                plantCommonName = "Meyer Lemon",
+                scientificName = "Citrus × meyeri",
+                previousHealthStatus = "Mild Chlorosis",
+                previousSummary = "Slightly pale lower leaves after cool spring.",
+                sunNeeds = "Full sun",
+                waterNeeds = "Twice weekly",
+                soilNeeds = "Free-draining acidic",
+                pruningGuide = "Thin interior branches in late spring.",
+                feedingGuide = "Feed with Nitrophoska Extra.",
+                propertyName = "Home",
+                propertyType = PropertyType.HOME,
+                hemisphere = "Southern Hemisphere",
+                climateZone = "Temperate Oceanic — Christchurch, NZ",
+                currentMonth = 1,
+                availableShedItems = sampleShedItems,
+            ),
+        )
+
+        assertTrue(prompt.contains("Meyer Lemon"))
+        assertTrue(prompt.contains("Citrus × meyeri"))
+        assertTrue(prompt.contains("Mild Chlorosis"))
+        assertTrue(prompt.contains("Slightly pale lower leaves"))
+        assertTrue(prompt.contains("Southern Hemisphere"))
+        assertTrue(prompt.contains("Temperate Oceanic — Christchurch, NZ"))
+        assertTrue(prompt.contains("January (month 1, Summer)"))
+        assertTrue(prompt.contains("\"Nitrophoska Extra\""))
+        assertTrue(prompt.contains("\"Copper Oxychloride\""))
+        assertFalse(prompt.contains("Pea Straw Mulch"))
+    }
+
+    @Test
+    fun parseHealthRecheckResponse_matchesShedItemAndClearsRequiresPurchase() {
+        val rawJson = """
+            ```json
+            {
+              "healthStatus": "Improving",
+              "healthNote": "New flush looks greener. Apply a light side-dressing.",
+              "updatedSummary": "Tree is bouncing back strongly in summer sun.",
+              "careAdjustments": "Water deeply before feeding.",
+              "matchedShedItemName": "Yates Nitrophoska Extra",
+              "requiresPurchase": true,
+              "suggestedProductNote": "Should be ignored when shed item matches"
+            }
+            ```
+        """.trimIndent()
+
+        val result = parseHealthRecheckResponse(
+            rawJson = rawJson,
+            availableShedItems = sampleShedItems,
+        ).getOrThrow()
+
+        assertEquals("Improving", result.healthStatus)
+        assertEquals("New flush looks greener. Apply a light side-dressing.", result.healthNote)
+        assertEquals("Tree is bouncing back strongly in summer sun.", result.updatedSummary)
+        assertEquals("Water deeply before feeding.", result.careAdjustments)
+        assertEquals(101L, result.matchedShedItemId)
+        assertEquals("Nitrophoska Extra", result.matchedShedItemName)
+        assertFalse(result.requiresPurchase)
+    }
+
+    @Test
+    fun parseHealthRecheckResponse_missingBothHealthFieldsOrBadJson_returnsFailure() {
+        val emptyResult = parseHealthRecheckResponse("""{"healthStatus": "  ", "healthNote": ""}""")
+        val badJson = parseHealthRecheckResponse("{broken")
+
+        assertTrue(emptyResult.isFailure)
+        assertTrue(badJson.isFailure)
+    }
 }

@@ -54,6 +54,46 @@ data class PlantAnalysisResult(
     val tasks: List<SuggestedCareTask> = emptyList(),
 )
 
+data class PlantHealthRecheckContext(
+    val plantCommonName: String,
+    val scientificName: String = "",
+    val previousHealthStatus: String = "",
+    val previousSummary: String = "",
+    val sunNeeds: String = "",
+    val waterNeeds: String = "",
+    val soilNeeds: String = "",
+    val pruningGuide: String = "",
+    val feedingGuide: String = "",
+    val propertyName: String,
+    val propertyType: PropertyType,
+    val hemisphere: String,
+    val climateZone: String,
+    val currentMonth: Int,
+    val availableShedItems: List<ShedItemEntity>,
+)
+
+data class PlantHealthRecheckResult(
+    val healthStatus: String,
+    val healthNote: String,
+    val updatedSummary: String = "",
+    val careAdjustments: String = "",
+    val matchedShedItemId: Long? = null,
+    val matchedShedItemName: String? = null,
+    val requiresPurchase: Boolean = false,
+    val suggestedProductNote: String? = null,
+)
+
+@Serializable
+internal data class RawPlantHealthRecheckPayload(
+    val healthStatus: String? = null,
+    val healthNote: String? = null,
+    val updatedSummary: String? = null,
+    val careAdjustments: String? = null,
+    val matchedShedItemName: String? = null,
+    val requiresPurchase: Boolean? = null,
+    val suggestedProductNote: String? = null,
+)
+
 @Serializable
 internal data class RawPlantAnalysisPayload(
     val commonName: String? = null,
@@ -332,5 +372,115 @@ fun parsePlantAnalysisResponse(
         healthStatus = payload.healthStatus?.trim()?.takeIf { it.isNotEmpty() } ?: "Healthy",
         aiSummary = payload.aiSummary?.trim().orEmpty(),
         tasks = parsedTasks,
+    )
+}
+
+/**
+ * Pure Kotlin prompt builder for plant health re-checks. Injects existing plant context,
+ * property hemisphere/climate/month, and eligible (`IN_STOCK` / `LOW`) shed items.
+ */
+fun buildHealthRecheckPrompt(context: PlantHealthRecheckContext): String {
+    val safeMonth = context.currentMonth.coerceIn(1, 12)
+    val monthName = MonthNames[safeMonth - 1]
+    val season = seasonForMonth(context.hemisphere, safeMonth)
+    val eligibleShedItems = context.availableShedItems.filter {
+        it.stockStatus == StockStatus.IN_STOCK || it.stockStatus == StockStatus.LOW
+    }
+
+    return buildString {
+        appendLine("Re-check the health of this existing garden plant from the new photo. Compare what you see with its previous notes and return practical, budget-first advice matching the JSON schema.")
+        appendLine()
+        appendLine("Existing Plant Context:")
+        appendLine("- Name: ${context.plantCommonName.ifBlank { "Unknown Plant" }}")
+        context.scientificName.trim().takeIf { it.isNotEmpty() }?.let {
+            appendLine("- Scientific Name: $it")
+        }
+        context.previousHealthStatus.trim().takeIf { it.isNotEmpty() }?.let {
+            appendLine("- Previous Health Status: $it")
+        }
+        context.previousSummary.trim().takeIf { it.isNotEmpty() }?.let {
+            appendLine("- Previous Summary: $it")
+        }
+        context.sunNeeds.trim().takeIf { it.isNotEmpty() }?.let {
+            appendLine("- Sun Needs: $it")
+        }
+        context.waterNeeds.trim().takeIf { it.isNotEmpty() }?.let {
+            appendLine("- Water Needs: $it")
+        }
+        context.soilNeeds.trim().takeIf { it.isNotEmpty() }?.let {
+            appendLine("- Soil Needs: $it")
+        }
+        context.pruningGuide.trim().takeIf { it.isNotEmpty() }?.let {
+            appendLine("- Pruning Guide: $it")
+        }
+        context.feedingGuide.trim().takeIf { it.isNotEmpty() }?.let {
+            appendLine("- Feeding Guide: $it")
+        }
+        appendLine()
+        appendLine("Property & Climate Context:")
+        appendLine("- Property: ${context.propertyName.ifBlank { "Garden" }} (${context.propertyType.name})")
+        appendLine("- Hemisphere: ${context.hemisphere.ifBlank { AiConfig.DEFAULT_HEMISPHERE }}")
+        appendLine("- Climate Zone: ${context.climateZone.ifBlank { AiConfig.DEFAULT_CLIMATE_ZONE }}")
+        appendLine("- Current Month: $monthName (month $safeMonth, $season)")
+        appendLine()
+        appendLine("Available Shed Inventory (IN_STOCK and LOW only — prioritize these first):")
+        if (eligibleShedItems.isEmpty()) {
+            appendLine("- None currently in stock. Prefer low-cost/DIY practices first, and only set requiresPurchase = true when a purchased product is genuinely necessary.")
+        } else {
+            eligibleShedItems.forEach { item ->
+                val details = buildList {
+                    add("status=${item.stockStatus.name}")
+                    add("category=${item.category.name}")
+                    item.brand?.trim()?.takeIf { it.isNotEmpty() }?.let { add("brand=$it") }
+                    item.activeIngredientsOrNpk?.trim()?.takeIf { it.isNotEmpty() }
+                        ?.let { add("activeIngredientsOrNpk=$it") }
+                    item.usageNotes.trim().takeIf { it.isNotEmpty() }
+                        ?.let { add("usageNotes=$it") }
+                }.joinToString("; ")
+                appendLine("- \"${item.name.trim()}\" ($details)")
+            }
+        }
+        appendLine()
+        appendLine("Strict Output Rules:")
+        appendLine("1. Keep healthStatus concise (2-4 words, e.g., Healthy, Mild Chlorosis, Aphid Pressure, Needs Water).")
+        appendLine("2. Write healthNote as a clear 1-3 sentence visual observation and immediate next step.")
+        appendLine("3. When recommending a product from the shed list above, set matchedShedItemName to the EXACT item name string and set requiresPurchase = false.")
+        appendLine("4. Only set requiresPurchase = true if nothing in the shed is suitable, and explain briefly in suggestedProductNote.")
+    }.trim()
+}
+
+/**
+ * Pure Kotlin parser for plant health re-check JSON responses with safe fallbacks and shed matching.
+ */
+fun parseHealthRecheckResponse(
+    rawJson: String,
+    availableShedItems: List<ShedItemEntity> = emptyList(),
+): Result<PlantHealthRecheckResult> = runCatching {
+    val cleanedJson = stripJsonCodeFences(rawJson)
+    val payload = plantAnalysisJson.decodeFromString<RawPlantHealthRecheckPayload>(cleanedJson)
+
+    val healthStatus = payload.healthStatus?.trim().orEmpty()
+    val healthNote = payload.healthNote?.trim().orEmpty()
+    require(healthStatus.isNotEmpty() || healthNote.isNotEmpty()) {
+        "AI health re-check response was missing both healthStatus and healthNote."
+    }
+
+    val matchedItem = ShedItemMatcher.match(
+        matchedName = payload.matchedShedItemName,
+        shedItems = availableShedItems,
+    )
+    val requiresPurchase = if (matchedItem != null) false else payload.requiresPurchase == true
+    val matchedName = matchedItem?.name
+        ?: payload.matchedShedItemName?.trim()?.takeIf { it.isNotEmpty() }
+
+    PlantHealthRecheckResult(
+        healthStatus = healthStatus.ifEmpty { "Needs Review" },
+        healthNote = healthNote.ifEmpty { "Health check completed. Status: $healthStatus." },
+        updatedSummary = payload.updatedSummary?.trim().orEmpty(),
+        careAdjustments = payload.careAdjustments?.trim().orEmpty(),
+        matchedShedItemId = matchedItem?.id,
+        matchedShedItemName = matchedName,
+        requiresPurchase = requiresPurchase,
+        suggestedProductNote = payload.suggestedProductNote?.trim()?.takeIf { it.isNotEmpty() },
     )
 }

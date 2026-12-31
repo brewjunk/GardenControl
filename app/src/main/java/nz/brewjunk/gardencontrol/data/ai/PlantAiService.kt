@@ -117,6 +117,56 @@ class PlantAiService(
         )
     }
 
+    private val healthRecheckModel by lazy {
+        val responseSchema = Schema.obj(
+            properties = mapOf(
+                "healthStatus" to Schema.string(
+                    description = "Concise 2-4 word health status (e.g., Healthy, Mild Chlorosis, Needs Pruning).",
+                ),
+                "healthNote" to Schema.string(
+                    description = "1-3 sentence visual observation and immediate next step.",
+                ),
+                "updatedSummary" to Schema.string(
+                    description = "Optional refreshed 1-2 sentence field-journal summary for this plant.",
+                    nullable = true,
+                ),
+                "careAdjustments" to Schema.string(
+                    description = "Recommended seasonal watering, feeding, or pest treatment adjustments.",
+                    nullable = true,
+                ),
+                "matchedShedItemName" to Schema.string(
+                    description = "Exact name of a matching IN_STOCK or LOW shed item if applicable, otherwise null.",
+                    nullable = true,
+                ),
+                "requiresPurchase" to Schema.boolean(
+                    description = "True only if no suitable shed item or DIY option covers the issue.",
+                ),
+                "suggestedProductNote" to Schema.string(
+                    description = "Brief note on what to buy and why when requiresPurchase is true, otherwise null.",
+                    nullable = true,
+                ),
+            ),
+            optionalProperties = listOf(
+                "updatedSummary",
+                "careAdjustments",
+                "matchedShedItemName",
+                "suggestedProductNote",
+            ),
+        )
+
+        firebaseAi.generativeModel(
+            modelName = AiConfig.PLANT_EXPERT_MODEL,
+            generationConfig = generationConfig {
+                responseMimeType = "application/json"
+                this.responseSchema = responseSchema
+                temperature = 0.2f
+            },
+            systemInstruction = content {
+                text(AiConfig.BUDGET_FIRST_SYSTEM_RULE)
+            },
+        )
+    }
+
     suspend fun analyzePlant(
         bitmap: Bitmap,
         context: PlantAnalysisContext,
@@ -137,6 +187,33 @@ class PlantAiService(
                     availableShedItems = context.availableShedItems,
                     tenantHandledTasks = context.tenantHandledTasks,
                     propertyType = context.propertyType,
+                )
+            }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun recheckPlantHealth(
+        bitmap: Bitmap,
+        context: PlantHealthRecheckContext,
+    ): Result<PlantHealthRecheckResult> = withContext(Dispatchers.IO) {
+        try {
+            val promptText = buildHealthRecheckPrompt(context)
+            val prompt = content {
+                image(bitmap)
+                text(promptText)
+            }
+            val response = healthRecheckModel.generateContent(prompt)
+            val text = response.text?.trim().orEmpty()
+            if (text.isEmpty()) {
+                Result.failure(IllegalStateException("Empty response from plant health model."))
+            } else {
+                parseHealthRecheckResponse(
+                    rawJson = text,
+                    availableShedItems = context.availableShedItems,
                 )
             }
         } catch (ce: CancellationException) {
