@@ -41,6 +41,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import kotlinx.serialization.Serializable
+import nz.brewjunk.gardencontrol.di.AppContainer
+import nz.brewjunk.gardencontrol.ui.shed.ShedScreen
 import nz.brewjunk.gardencontrol.ui.theme.GardenControlTheme
 
 sealed interface GardenRoute {
@@ -83,7 +85,9 @@ private val TopLevelTabs = listOf(
 )
 
 @Composable
-fun GardenAppShell() {
+fun GardenAppShell(
+    appContainer: AppContainer? = null,
+) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
@@ -138,11 +142,15 @@ fun GardenAppShell() {
                 )
             }
             composable<GardenRoute.Shed> {
-                PlaceholderScreen(
-                    title = "Shed Inventory",
-                    subtitle = "Keep track of fertilizers, sprays, mulch, and tools you already own.",
-                    icon = Icons.Rounded.Inventory2,
-                )
+                if (appContainer != null) {
+                    ShedScreen(appContainer = appContainer)
+                } else {
+                    PlaceholderScreen(
+                        title = "Shed Inventory",
+                        subtitle = "Keep track of fertilizers, sprays, mulch, and tools you already own.",
+                        icon = Icons.Rounded.Inventory2,
+                    )
+                }
             }
         }
     }

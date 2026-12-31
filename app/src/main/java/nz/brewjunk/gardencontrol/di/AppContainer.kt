@@ -3,6 +3,7 @@ package nz.brewjunk.gardencontrol.di
 import android.content.Context
 import com.google.firebase.ai.FirebaseAI
 import nz.brewjunk.gardencontrol.data.ai.AiConfig
+import nz.brewjunk.gardencontrol.data.ai.ShedAiService
 import nz.brewjunk.gardencontrol.data.local.GardenDatabase
 import nz.brewjunk.gardencontrol.data.local.LocalImageStore
 import nz.brewjunk.gardencontrol.data.repository.PlantRepository
@@ -51,6 +52,10 @@ class AppContainer(context: Context) {
             shedItemDao = database.shedItemDao(),
             imageStore = imageStore,
         )
+    }
+
+    val shedAiService: ShedAiService by lazy {
+        ShedAiService(firebaseAi)
     }
 
     val scheduleRepository: ScheduleRepository by lazy {

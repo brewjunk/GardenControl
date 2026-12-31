@@ -13,9 +13,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val appContainer = (application as GardenControlApp).container
         setContent {
             GardenControlTheme {
-                GardenAppShell()
+                GardenAppShell(appContainer = appContainer)
             }
         }
     }

@@ -28,13 +28,13 @@ Work through **one phase (or 1–2 tasks) at a time**. Run `.\gradlew.bat assemb
 
 \## Phase 3: Global Shed Inventory & AI Label Scanner
 
-\- [ ] **3.1** Build `ShedViewModel` and `ShedScreen` (grouped/filterable by category, quick `IN_STOCK` / `LOW` / `EMPTY` chip toggle, manual add/edit/delete dialog, empty state, and `@Preview`).
+\- [x] **3.1** Build `ShedViewModel` and `ShedScreen` (grouped/filterable by category, quick `IN_STOCK` / `LOW` / `EMPTY` chip toggle, manual add/edit/delete dialog, empty state, and `@Preview`).
 
-\- [ ] **3.2** Implement `ShedAiService` using `gemini-4-hydrogen` with structured JSON schema to extract `name`, `brand`, `category`, `activeIngredientsOrNpk`, and `usageNotes` from a product photo.
+\- [x] **3.2** Implement `ShedAiService` using `gemini-4-hydrogen` with structured JSON schema to extract `name`, `brand`, `category`, `activeIngredientsOrNpk`, and `usageNotes` from a product photo.
 
-\- [ ] **3.3** Wire camera/gallery capture + **"Scan Label"** button in `ShedScreen` to pre-fill the Add Shed Item form with loading and error states.
+\- [x] **3.3** Wire camera/gallery capture + **"Scan Label"** button in `ShedScreen` to pre-fill the Add Shed Item form with loading and error states.
 
-\- [ ] **3.4** Verify build + unit tests pass.
+\- [x] **3.4** Verify build + unit tests pass.
 
 \## Phase 4: Properties & Interactive Cartoon Map
 
