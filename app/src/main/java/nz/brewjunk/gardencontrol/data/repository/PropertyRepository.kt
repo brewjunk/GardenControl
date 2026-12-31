@@ -75,13 +75,14 @@ class PropertyRepository(
         satelliteImagePath: String? = null,
         cartoonMapImagePath: String? = null,
         mapAspectRatio: Float? = null,
+        clearCartoonMap: Boolean = false,
     ) {
         val existing = propertyDao.getById(propertyId) ?: return
         val oldSatellite = existing.satelliteImagePath
         val oldCartoon = existing.cartoonMapImagePath
 
         val updatedSatellite = satelliteImagePath ?: oldSatellite
-        val updatedCartoon = cartoonMapImagePath ?: oldCartoon
+        val updatedCartoon = if (clearCartoonMap) null else (cartoonMapImagePath ?: oldCartoon)
         propertyDao.update(
             existing.copy(
                 satelliteImagePath = updatedSatellite,
@@ -94,7 +95,7 @@ class PropertyRepository(
         if (satelliteImagePath != null && oldSatellite != satelliteImagePath) {
             imageStore.deleteFile(oldSatellite)
         }
-        if (cartoonMapImagePath != null && oldCartoon != cartoonMapImagePath) {
+        if ((clearCartoonMap || cartoonMapImagePath != null) && oldCartoon != updatedCartoon) {
             imageStore.deleteFile(oldCartoon)
         }
     }

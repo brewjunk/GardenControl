@@ -49,13 +49,55 @@ Run .\gradlew.bat assembleDebug testDebugUnitTest, mark Phase 4 tasks [x] in TAS
 
 ### Checkpoint
 1. Run on your phone, create your Home & Rental properties, import a Google Maps satellite screenshot, and generate the cartoon map. Toggle **Peek Satellite** to confirm dimensions align 1:1.
+
+### Fix Problems
+Read SPEC.md, TASKS.md, and inspect the current codebase (especially LocalImageStore, PropertyMapCanvas, MapScreen, ShedScreen, GardenNav, and ui/theme/).
+
+Implement a focused Phase 4.5 upgrade covering three areas before we move to Phase 5:
+
+1. Fix Image Decoding Crash (LocalImageStore)
+- Replace BitmapFactory + ExifInterface URI decoding with Android's ImageDecoder (minSdk is 31): use ImageDecoder.createSource(contentResolver, uri), set decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE, compute target dimensions inside OnHeaderDecodedListener to cap the longest edge at maxDimension, and never reuse an InputStream.
+- Ensure PNG, JPEG, WebP, HEIC, and wide-gamut screenshots decode reliably into software ARGB_8888 Bitmaps suitable for Firebase AI and local JPEG/PNG saving.
+
+2. Auto-Fetch Satellite Imagery (Address / GPS -> Crop -> Cartoonize)
+- Add an AerialTileFetcher service (pure HttpURLConnection + Kotlin coroutines on Dispatchers.IO, no heavy SDKs):
+  - Default provider (zero API key): Esri World Imagery at https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x} (NOTE: y before x; default zoom 19 with automatic fallback to zoom 18 if a tile fails or returns blank).
+  - Optional high-res NZ provider: LINZ Aerial Basemap at https://basemaps.linz.govt.nz/v1/tiles/aerial/3857/{z}/{x}/{y}.webp?api={key} (NOTE: x before y; zoom 20). Store an optional LINZ API key in SharedPreferences so users can paste a free key in the finder UI anytime.
+  - Stitch a 3x3 (or 4x4) tile grid centered on the target lat/lon into a single crisp Bitmap, and expose pure JVM lat/lon-to-tile math helpers with unit tests.
+- Add address lookup using Android Geocoder with an OpenStreetMap Nominatim fallback (https://nominatim.openstreetmap.org/search?format=json&limit=5&q=... with a custom User-Agent header), plus a "Use My Location" button via Android LocationManager (add ACCESS_COARSE_LOCATION and ACCESS_FINE_LOCATION permissions and runtime request).
+- Update the property map setup flow so the primary path is: Search Address / Use My Location -> pan & zoom framing preview box over the fetched aerial image -> "Use This View & Generate Cartoon Map". Keep "Import from Gallery" as a secondary fallback button.
+
+3. "Cozy Botanical Field Journal" Visual Overhaul
+- Palette (ui/theme/Color.kt & Theme.kt):
+  - Light: warm parchment background (#F5EFE2), cream paper cards (#FFFBF2), deep botanical green primary (#2C4A34), warm terracotta secondary (#B85D3B), pressed-marigold accent (#C9922E), forest ink (#1E2920), subtle ink border (#D8CEBC).
+  - Dark: deep pressed-moss background (#121A15), dark herbarium cards (#1B261F), sage leaf primary (#8FB996), warm clay secondary (#D98562), soft gold accent (#DFB057), parchment ink (#EDE6D6), subtle moss border (#2E3E33).
+- Typography (ui/theme/Type.kt): Add androidx.compose.ui:ui-text-google-fonts (managed by Compose BOM) and pair Fraunces (serif display/headline/title) with Plus Jakarta Sans (clean body/label), with graceful FontFamily.Serif / FontFamily.SansSerif fallbacks for previews/offline.
+- Custom Components (ui/components/BotanicalComponents.kt — reusable for Phases 5-8):
+  - JournalCard: rounded 20.dp parchment/herbarium card with 1.dp organic ink border, gentle spring scale-down (0.97f) on press, and optional subtle warm accent strip.
+  - FloatingBottomDock: replace the flat full-width Material NavigationBar in GardenNav with a floating translucent pill dock hovering above the system navigation bar with a spring-animated active capsule indicator.
+  - BotanicalEmptyState: custom Compose Canvas spot illustrations (terracotta pot, garden trowel/shears, botanical sprig) instead of plain grey Material icons.
+- Living Full-Bleed Map Screen:
+  - Render PropertyMapCanvas edge-to-edge behind transparent status/nav bars with a floating translucent Property Switcher pill at top (instead of a heavy solid TopAppBar), a small Season & Compass badge (e.g., Summer · N↑), and a subtle staggered breeze-sway animation (±1.5 deg) on PlantMarkerCanvas markers.
+- Apply the new JournalCard, typography, and BotanicalEmptyState to ShedScreen and Property management sheets as well.
+
+Approved—proceed with Phase 4.5. Two quick guardrails while implementing:
+1. Make sure font_certs.xml uses the real official Google Play Services font provider certificates (no placeholder hashes), so Fraunces and Plus Jakarta Sans actually load on device instead of silently falling back.
+2. Make sure the framing/crop step actually crops the stitched aerial Bitmap to the user's framed box before sending it to MapCartoonizerService (and include a custom User-Agent header on Nominatim requests).
+
+Keep unit tests focused on pure JVM seams (lat/lon-to-XYZ tile math, Esri vs LINZ URL formatting, and coordinate clamping). Preserve all AGP 9.5.3 Gradle guardrails. Run .\gradlew.bat assembleDebug testDebugUnitTest, update SPEC.md briefly if needed so Phases 5-8 follow these new components, and stop for my review.
+---
+
+
+
+```
+0124a2c0-fc41-4099-aede-7a73094b1f5d
+```
+
 2. Commit and `/clear`:
 ```powershell
 git add .
 git commit -m "Phase 4: Multi-property switcher, cartoon map AI, and interactive canvas"
 ```
-
----
 
 ## Phase 5 — Add Plant Flow & Shed-Aware AI Identification
 *Model:* Run `/clear`, keep `/model` → **Gemini 4 Neon (High)**

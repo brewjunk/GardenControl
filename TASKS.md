@@ -38,15 +38,15 @@ Work through **one phase (or 1–2 tasks) at a time**. Run `.\gradlew.bat assemb
 
 \## Phase 4: Properties & Interactive Cartoon Map
 
-\- [ ] **4.1** Build Property Management UI (property switcher bar, add/edit/delete property sheet with `HOME`/`RENTAL` type, hemisphere/climate defaults, and `tenantHandledTasks` checkboxes).
+\- [x] **4.1** Build Property Management UI (property switcher bar, add/edit/delete property sheet with `HOME`/`RENTAL` type, hemisphere/climate defaults, and `tenantHandledTasks` checkboxes).
 
-\- [ ] **4.2** Implement `MapCartoonizerService` using `gemini-nano-banana-3` (`ResponseModality.IMAGE`) to convert an imported satellite bitmap into a proportion-accurate orthographic cartoon birds-eye map, handling `ResponseStoppedException` / `NO_IMAGE` gracefully.
+\- [x] **4.2** Implement `MapCartoonizerService` using `gemini-nano-banana-3` (`ResponseModality.IMAGE`) to convert an imported satellite bitmap into a proportion-accurate orthographic cartoon birds-eye map, handling `ResponseStoppedException` / `NO_IMAGE` gracefully.
 
-\- [ ] **4.3** Build interactive `PropertyMapCanvas` composable: displays cartoon map (with quick **"Peek Satellite"** toggle), pinch-to-zoom (`1f..5f`), pan, double-tap reset, and accurate normalized `(x, y)` coordinate conversion.
+\- [x] **4.3** Build interactive `PropertyMapCanvas` composable: displays cartoon map (with quick **"Peek Satellite"** toggle), pinch-to-zoom (`1f..5f`), pan, double-tap reset, and accurate normalized `(x, y)` coordinate conversion.
 
-\- [ ] **4.4** Build 8 animated Compose Canvas vector plant markers (`PlantMarkerCanvas`) supporting custom hex tints, `canopySize` scaling, tap spring-bounce animation, and pulsing due-task badge, with `@Preview` gallery of all 8 archetypes.
+\- [x] **4.4** Build 8 animated Compose Canvas vector plant markers (`PlantMarkerCanvas`) supporting custom hex tints, `canopySize` scaling, tap spring-bounce animation, and pulsing due-task badge, with `@Preview` gallery of all 8 archetypes.
 
-\- [ ] **4.5** Verify build + unit tests pass.
+\- [x] **4.5** Verify build + unit tests pass.
 
 \## Phase 5: Add Plant Flow & Shed-Aware AI Identification
 

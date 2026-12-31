@@ -7,7 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,7 +39,6 @@ import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Grass
 import androidx.compose.material.icons.outlined.Handyman
-import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Science
@@ -48,8 +48,6 @@ import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -86,7 +84,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -100,7 +97,11 @@ import nz.brewjunk.gardencontrol.data.local.ShedItemEntity
 import nz.brewjunk.gardencontrol.data.model.ShedCategory
 import nz.brewjunk.gardencontrol.data.model.StockStatus
 import nz.brewjunk.gardencontrol.di.AppContainer
+import nz.brewjunk.gardencontrol.ui.components.BotanicalEmptyState
+import nz.brewjunk.gardencontrol.ui.components.BotanicalIllustration
+import nz.brewjunk.gardencontrol.ui.components.JournalCard
 import nz.brewjunk.gardencontrol.ui.theme.GardenControlTheme
+import nz.brewjunk.gardencontrol.ui.theme.LocalBotanicalColors
 import java.io.File
 import java.util.UUID
 
@@ -240,9 +241,15 @@ fun ShedScreenContent(
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text("Shed Inventory") },
+                title = {
+                    Text(
+                        text = "Shed Inventory",
+                        style = MaterialTheme.typography.headlineSmall,
+                    )
+                },
                 actions = {
                     FilledTonalButton(
                         onClick = onScanLabelClick,
@@ -259,7 +266,7 @@ fun ShedScreenContent(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
+                    containerColor = MaterialTheme.colorScheme.background,
                 ),
             )
         },
@@ -268,6 +275,10 @@ fun ShedScreenContent(
                 onClick = onAddClick,
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier
+                    .navigationBarsPadding()
+                    .padding(bottom = 84.dp),
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Add,
@@ -275,7 +286,14 @@ fun ShedScreenContent(
                 )
             }
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier
+                    .navigationBarsPadding()
+                    .padding(bottom = 84.dp),
+            )
+        },
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -302,7 +320,7 @@ fun ShedScreenContent(
                         start = 16.dp,
                         end = 16.dp,
                         top = 8.dp,
-                        bottom = 96.dp,
+                        bottom = 180.dp,
                     ),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
@@ -409,20 +427,24 @@ private fun ShedItemCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onEdit),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    val botanical = LocalBotanicalColors.current
+    val accent = when (item.category) {
+        ShedCategory.FERTILIZER -> MaterialTheme.colorScheme.primary
+        ShedCategory.SPRAY_PEST -> botanical.terracottaAccent
+        ShedCategory.SOIL_MULCH -> botanical.marigoldAccent
+        ShedCategory.TOOL -> MaterialTheme.colorScheme.secondary
+        ShedCategory.OTHER -> botanical.inkBorder
+    }
+
+    JournalCard(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onEdit,
+        accentColor = accent,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .padding(14.dp),
             verticalAlignment = Alignment.Top,
         ) {
             ShedItemThumbnail(
@@ -581,80 +603,58 @@ private fun ShedEmptyState(
     onAddClick: () -> Unit,
     onClearFilter: () -> Unit,
 ) {
-    Column(
+    val isFilteredEmpty = hasAnyItems && selectedCategory != null
+    BotanicalEmptyState(
+        illustration = BotanicalIllustration.GARDEN_TOOLS,
+        title = if (isFilteredEmpty) {
+            "No ${selectedCategory!!.displayLabel()} items yet"
+        } else {
+            "Your garden shed is empty"
+        },
+        subtitle = if (isFilteredEmpty) {
+            "Add supplies to this category or view everything in your shed."
+        } else {
+            "Scan or add fertilizers, sprays, mulch, and tools you already own so AI care plans prioritize what's on hand."
+        },
+        primaryAction = {
+            if (isFilteredEmpty) {
+                Button(onClick = onClearFilter) {
+                    Text("Show All Items")
+                }
+            } else {
+                Button(onClick = onScanLabelClick) {
+                    Icon(
+                        imageVector = Icons.Rounded.DocumentScanner,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Scan Label with AI")
+                }
+            }
+        },
+        secondaryAction = {
+            if (isFilteredEmpty) {
+                OutlinedButton(onClick = onAddClick) {
+                    Text("Add ${selectedCategory!!.displayLabel()}")
+                }
+            } else {
+                OutlinedButton(onClick = onAddClick) {
+                    Icon(
+                        imageVector = Icons.Rounded.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Add Manually")
+                }
+            }
+        },
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.primaryContainer,
-            modifier = Modifier.size(88.dp),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = selectedCategory?.icon() ?: Icons.Outlined.Inventory2,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(40.dp),
-                )
-            }
-        }
-        Spacer(modifier = Modifier.height(20.dp))
-        Text(
-            text = if (hasAnyItems && selectedCategory != null) {
-                "No ${selectedCategory.displayLabel()} items yet"
-            } else {
-                "Your shed is empty"
-            },
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onBackground,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = if (hasAnyItems && selectedCategory != null) {
-                "Add supplies to this category or view everything in your shed."
-            } else {
-                "Add fertilizers, sprays, mulch, and tools you already own so AI care plans prioritize what's on hand."
-            },
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(modifier = Modifier.height(24.dp))
-        if (hasAnyItems && selectedCategory != null) {
-            Button(onClick = onClearFilter) {
-                Text("Show All Items")
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            OutlinedButton(onClick = onAddClick) {
-                Text("Add ${selectedCategory.displayLabel()}")
-            }
-        } else {
-            Button(onClick = onScanLabelClick) {
-                Icon(
-                    imageVector = Icons.Rounded.DocumentScanner,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Scan Label with AI")
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            OutlinedButton(onClick = onAddClick) {
-                Icon(
-                    imageVector = Icons.Rounded.Add,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Add Manually")
-            }
-        }
-    }
+            .navigationBarsPadding()
+            .padding(bottom = 88.dp),
+    )
 }
 
 @Composable
@@ -737,8 +737,9 @@ fun ShedItemEditorDialog(
                 .widthIn(max = 520.dp)
                 .imePadding(),
             shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
+            color = LocalBotanicalColors.current.paperCard,
+            border = BorderStroke(1.dp, LocalBotanicalColors.current.inkBorder),
+            tonalElevation = 4.dp,
         ) {
             Column(
                 modifier = Modifier

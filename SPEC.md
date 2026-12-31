@@ -27,7 +27,7 @@
 - **Navigation:** `androidx.navigation:navigation-compose` (type-safe `@Serializable` routes)
 - **Background Work:** `androidx.work:work-runtime-ktx`
 - **Image Loading:** Coil 3 (`io.coil-kt.coil3:coil-compose`)
-- **UI & Lifecycle:** `androidx.lifecycle:lifecycle-viewmodel-compose`, `androidx.compose.material:material-icons-extended`
+- **UI & Lifecycle:** `androidx.lifecycle:lifecycle-viewmodel-compose`, `androidx.compose.material:material-icons-extended`, `androidx.compose.ui:ui-text-google-fonts` (Compose BOM)
 
 **Architecture & Standards:**
 - Pattern: MVVM + Repository layer with unidirectional data flow (`StateFlow`).
@@ -65,10 +65,11 @@ Centralize all model names and backend wiring in `data/ai/AiConfig.kt`:
 - **Property Switcher:** Top dropdown/chip bar to switch between properties (e.g., Home, Rental).
 - **Property Setup:** Name, type (`HOME` / `RENTAL`), climate zone & hemisphere (default: `Southern Hemisphere`, `Temperate Oceanic — Christchurch, NZ`), notes, and checkboxes for `tenantHandledTasks` (e.g., `MOW`, `WATER`).
 - **Satellite-to-Cartoon Map Flow:**
-  1. Import a top-down satellite screenshot via the Android Photo Picker.
-  2. Tap **"Generate Cartoon Map"** to send the screenshot to `gemini-nano-banana-3` with a strict orthographic prompt: redraw as a clean, playful, illustrated birds-eye cartoon garden map while **strictly preserving exact proportions, dimensions, roof footprint, driveway, fences, lawn edges, and garden beds 1:1** with no perspective tilt and clutter/cars removed.
-  3. Save both the original satellite image and the generated cartoon image locally.
-  4. Provide a quick **"Peek Satellite"** toggle button on the map screen to verify placement accuracy, plus a **"Regenerate"** button.
+  1. **Primary path (Aerial Finder):** Search an address (Android `Geocoder` with OpenStreetMap Nominatim fallback) or tap **"Use My Location"** (`LocationManager`), auto-fetch a stitched 4x4 aerial tile grid via `AerialTileFetcher` (Esri World Imagery z19→z18 default with zero API key; optional LINZ NZ Aerial z20 with user-provided key stored in `SharedPreferences`), frame & crop the property in the pan/zoom preview box, and tap **"Use This View & Generate Cartoon Map"**.
+  2. **Secondary fallback:** Import a top-down satellite screenshot via the Android Photo Picker (`LocalImageStore` decodes via Android `ImageDecoder` with `ALLOCATOR_SOFTWARE` and sRGB `ARGB_8888`).
+  3. Send the cropped satellite image to `gemini-nano-banana-3` with a strict orthographic prompt: redraw as a clean, playful, illustrated birds-eye cartoon garden map while **strictly preserving exact proportions, dimensions, roof footprint, driveway, fences, lawn edges, and garden beds 1:1** with no perspective tilt and clutter/cars removed.
+  4. Save both the original satellite image and the generated cartoon image locally.
+  5. Provide a quick **"Peek Satellite"** toggle button on the map screen to verify placement accuracy, plus a **"Regenerate"** button.
 - **Interactive Map Canvas (Jetpack Compose):**
   - Pinch-to-zoom (`1f..5f`), pan, and double-tap reset.
   - Plants are positioned using normalized coordinates (`mapX`, `mapY` in `0f..1f`) relative to the map image bounds so markers stay locked to exact positions across zoom levels and screen sizes.
@@ -121,18 +122,21 @@ Design Room entities with clean foreign keys (`CASCADE` on delete where appropri
 6. **`care_tasks`**: `id`, `plantId`, `propertyId`, `title`, `taskType` (`FEED`, `PRUNE`, `WATER`, `SPRAY`, `MULCH`, `HARVEST`, `MOW`, `OTHER`), `instructions`, `recommendedShedItemId?`, `requiresPurchase`, `suggestedProductNote?`, `handledBy` (`OWNER`, `TENANT`), `recurrenceType` (`INTERVAL_DAYS`, `SEASONAL_MONTHS`, `ONE_OFF`), `intervalDays?`, `activeMonthsJson?`, `nextDueAt`, `lastCompletedAt?`, `isEnabled`
 7. **`care_logs`**: `id`, `plantId`, `taskId?`, `logType` (`TASK_DONE`, `NOTE`, `HARVEST`, `HEALTH_CHECK`), `notes`, `shedItemUsedId?`, `photoPath?`, `harvestYield?`, `loggedAt`
 
-## 6. Navigation & Visual Theme
-- **Bottom Navigation (3 tabs):**
-  1. **Map** (Active property cartoon map + property switcher + FAB to add plant)
+## 6. Navigation & Visual Theme ("Cozy Botanical Field Journal")
+- **Floating Bottom Dock (`FloatingBottomDock` in `ui/components/BotanicalComponents.kt`):**
+  1. **Map** (Full-bleed living cartoon map behind transparent status/nav bars + floating Property Switcher pill + Season & Compass badge + breeze-swaying plant markers)
   2. **Schedule** (Cross-property timetable, overdue/upcoming tasks, quick complete)
   3. **Shed** (Global shed inventory + Scan Label button)
-- **Visual Direction:** Playful, crisp Material 3 garden palette (fresh leaf greens, warm terracotta accents, soft cream/dark-moss surfaces) with full Light and Dark theme support and tactile spring animations.
+- **Visual Direction (Follow in Phases 5–8):**
+  - **Palette (`ui/theme/Color.kt` & `Theme.kt`):** Light uses warm parchment (`#F5EFE2`), cream paper cards (`#FFFBF2`), deep botanical green (`#2C4A34`), warm terracotta (`#B85D3B`), pressed-marigold (`#C9922E`), forest ink (`#1E2920`), and organic ink border (`#D8CEBC`). Dark uses pressed-moss (`#121A15`), dark herbarium cards (`#1B261F`), sage leaf (`#8FB996`), warm clay (`#D98562`), soft gold (`#DFB057`), parchment ink (`#EDE6D6`), and moss border (`#2E3E33`).
+  - **Typography (`ui/theme/Type.kt`):** Fraunces (serif display/headline/title) paired with Plus Jakarta Sans (clean body/label) via `ui-text-google-fonts`, with Serif/SansSerif fallbacks for previews/offline.
+  - **Reusable Field-Journal Components (`ui/components/BotanicalComponents.kt`):** Use `JournalCard` (20.dp rounded card with 1.dp ink border, 0.97f spring press feedback, and optional accent strip), `FloatingBottomDock`, and `BotanicalEmptyState` (custom Compose Canvas spot illustrations) across all new screens and sheets in Phases 5–8. Keep scrollable content and FABs padded above the floating dock.
 
 ## 7. Explicit Out of Scope / Non-Goals (v1)
 - No Firebase Authentication, Firestore, Cloud Storage, or multi-user sharing.
 - No live weather API integration or IoT irrigation control.
 - No multi-turn AI chat screen per plant (v1 is single-shot ID + photo re-analysis).
-- No Google Maps SDK / Mapbox embedding (use imported satellite screenshots).
+- No Google Maps SDK / Mapbox embedding (use lightweight `AerialTileFetcher` Esri/LINZ tiles or imported satellite screenshots).
 - No CameraX custom camera implementation (use system camera intent + Photo Picker).
 
 ## 8. Verification Standard

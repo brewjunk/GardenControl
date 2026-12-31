@@ -3,9 +3,11 @@ package nz.brewjunk.gardencontrol.di
 import android.content.Context
 import com.google.firebase.ai.FirebaseAI
 import nz.brewjunk.gardencontrol.data.ai.AiConfig
+import nz.brewjunk.gardencontrol.data.ai.MapCartoonizerService
 import nz.brewjunk.gardencontrol.data.ai.ShedAiService
 import nz.brewjunk.gardencontrol.data.local.GardenDatabase
 import nz.brewjunk.gardencontrol.data.local.LocalImageStore
+import nz.brewjunk.gardencontrol.data.map.AerialTileFetcher
 import nz.brewjunk.gardencontrol.data.repository.PlantRepository
 import nz.brewjunk.gardencontrol.data.repository.PropertyRepository
 import nz.brewjunk.gardencontrol.data.repository.ScheduleRepository
@@ -56,6 +58,14 @@ class AppContainer(context: Context) {
 
     val shedAiService: ShedAiService by lazy {
         ShedAiService(firebaseAi)
+    }
+
+    val mapCartoonizerService: MapCartoonizerService by lazy {
+        MapCartoonizerService(firebaseAi)
+    }
+
+    val aerialTileFetcher: AerialTileFetcher by lazy {
+        AerialTileFetcher(appContext)
     }
 
     val scheduleRepository: ScheduleRepository by lazy {

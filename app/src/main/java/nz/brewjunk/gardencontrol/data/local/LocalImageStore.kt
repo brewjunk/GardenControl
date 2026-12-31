@@ -2,9 +2,8 @@ package nz.brewjunk.gardencontrol.data.local
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.Matrix
-import android.media.ExifInterface
+import android.graphics.ColorSpace
+import android.graphics.ImageDecoder
 import android.net.Uri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -13,6 +12,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.util.UUID
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 enum class ImageBucket(val folderName: String, val maxDimensionPx: Int) {
     MAPS("maps", AiConfig.MAX_MAP_DIMENSION_PX),
@@ -32,6 +32,10 @@ data class SavedImage(
 /**
  * Persists downscaled JPEG images inside app-private [Context.getFilesDir] subdirectories
  * (`maps/`, `plants/`, `shed/`) so stored paths never rely on transient picker/cache URIs.
+ *
+ * Uses Android's [ImageDecoder] (minSdk 31) with software allocation and sRGB target color space
+ * so PNG, JPEG, WebP, HEIC, and wide-gamut screenshots decode reliably into software ARGB_8888
+ * bitmaps with EXIF rotation applied automatically and zero stream reuse.
  */
 class LocalImageStore(private val context: Context) {
     private val appFilesDir: File = context.filesDir
@@ -43,15 +47,12 @@ class LocalImageStore(private val context: Context) {
         maxDimensionPx: Int = bucket.maxDimensionPx,
         jpegQuality: Int = AiConfig.PHOTO_JPEG_QUALITY,
     ): SavedImage = withContext(Dispatchers.IO) {
-        val orientation = readExifOrientation(uri)
-        val decoded = decodeSampledFromUri(uri, maxDimensionPx)
-            ?: error("Unable to decode image from URI: $uri")
-        val rotated = applyExifOrientation(decoded, orientation)
+        val source = ImageDecoder.createSource(context.contentResolver, uri)
+        val decoded = decodeSourceToSoftwareArgb8888(source, maxDimensionPx)
         try {
-            writeBitmap(rotated, bucket, prefix, maxDimensionPx, jpegQuality)
+            writeBitmap(decoded, bucket, prefix, maxDimensionPx, jpegQuality)
         } finally {
-            if (rotated !== decoded) decoded.recycle()
-            rotated.recycle()
+            decoded.recycle()
         }
     }
 
@@ -71,12 +72,10 @@ class LocalImageStore(private val context: Context) {
     ): Bitmap? = withContext(Dispatchers.IO) {
         val file = File(absolutePath)
         if (!file.exists()) return@withContext null
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(file.absolutePath, bounds)
-        val sampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight, maxDimensionPx)
-        val decodeOptions = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-        val decoded = BitmapFactory.decodeFile(file.absolutePath, decodeOptions) ?: return@withContext null
-        downscaleIfNeeded(decoded, maxDimensionPx)
+        val source = ImageDecoder.createSource(file)
+        runCatching {
+            decodeSourceToSoftwareArgb8888(source, maxDimensionPx)
+        }.getOrNull()
     }
 
     fun deleteFile(absolutePath: String?): Boolean {
@@ -93,6 +92,28 @@ class LocalImageStore(private val context: Context) {
         paths.forEach { deleteFile(it) }
     }
 
+    private fun decodeSourceToSoftwareArgb8888(
+        source: ImageDecoder.Source,
+        maxDimensionPx: Int,
+    ): Bitmap {
+        val safeMax = maxDimensionPx.coerceAtLeast(1)
+        val decoded = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            decoder.isMutableRequired = false
+            decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
+            val srcWidth = info.size.width
+            val srcHeight = info.size.height
+            val longestEdge = max(srcWidth, srcHeight)
+            if (longestEdge > safeMax && srcWidth > 0 && srcHeight > 0) {
+                val scale = safeMax.toFloat() / longestEdge.toFloat()
+                val targetWidth = (srcWidth * scale).roundToInt().coerceAtLeast(1)
+                val targetHeight = (srcHeight * scale).roundToInt().coerceAtLeast(1)
+                decoder.setTargetSize(targetWidth, targetHeight)
+            }
+        }
+        return ensureSoftwareArgb8888(decoded, recycleOriginalIfCopied = true)
+    }
+
     private fun writeBitmap(
         source: Bitmap,
         bucket: ImageBucket,
@@ -100,13 +121,21 @@ class LocalImageStore(private val context: Context) {
         maxDimensionPx: Int,
         jpegQuality: Int,
     ): SavedImage {
-        val scaled = downscaleIfNeeded(source, maxDimensionPx)
+        val softwareSource = ensureSoftwareArgb8888(source, recycleOriginalIfCopied = false)
+        val scaled = downscaleIfNeeded(softwareSource, maxDimensionPx)
         val dir = File(appFilesDir, bucket.folderName).apply { mkdirs() }
         val safePrefix = prefix.replace(Regex("[^a-zA-Z0-9_-]"), "_")
         val file = File(dir, "${safePrefix}_${UUID.randomUUID()}.jpg")
         try {
             FileOutputStream(file).use { out ->
-                scaled.compress(Bitmap.CompressFormat.JPEG, jpegQuality.coerceIn(50, 100), out)
+                val compressed = scaled.compress(
+                    Bitmap.CompressFormat.JPEG,
+                    jpegQuality.coerceIn(50, 100),
+                    out,
+                )
+                if (!compressed) {
+                    error("Failed to compress bitmap to JPEG at ${file.absolutePath}")
+                }
             }
             return SavedImage(
                 absolutePath = file.absolutePath,
@@ -114,63 +143,32 @@ class LocalImageStore(private val context: Context) {
                 height = scaled.height,
             )
         } finally {
-            if (scaled !== source) scaled.recycle()
+            if (scaled !== softwareSource) scaled.recycle()
+            if (softwareSource !== source) softwareSource.recycle()
         }
     }
 
-    private fun decodeSampledFromUri(uri: Uri, maxDimensionPx: Int): Bitmap? {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        context.contentResolver.openInputStream(uri)?.use { stream ->
-            BitmapFactory.decodeStream(stream, null, bounds)
-        } ?: return null
-
-        val sampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight, maxDimensionPx)
-        val decodeOptions = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-        return context.contentResolver.openInputStream(uri)?.use { stream ->
-            BitmapFactory.decodeStream(stream, null, decodeOptions)
+    private fun ensureSoftwareArgb8888(
+        bitmap: Bitmap,
+        recycleOriginalIfCopied: Boolean,
+    ): Bitmap {
+        if (bitmap.config == Bitmap.Config.ARGB_8888) return bitmap
+        val copy = bitmap.copy(Bitmap.Config.ARGB_8888, false)
+            ?: error("Unable to convert decoded bitmap (${bitmap.config}) to software ARGB_8888")
+        if (recycleOriginalIfCopied) {
+            bitmap.recycle()
         }
-    }
-
-    private fun readExifOrientation(uri: Uri): Int =
-        runCatching {
-            context.contentResolver.openInputStream(uri)?.use { stream ->
-                ExifInterface(stream).getAttributeInt(
-                    ExifInterface.TAG_ORIENTATION,
-                    ExifInterface.ORIENTATION_NORMAL,
-                )
-            } ?: ExifInterface.ORIENTATION_NORMAL
-        }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
-
-    private fun applyExifOrientation(bitmap: Bitmap, orientation: Int): Bitmap {
-        val matrix = Matrix()
-        when (orientation) {
-            ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
-            ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
-            ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
-            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
-            ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
-            else -> return bitmap
-        }
-        return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+        return copy
     }
 
     private fun downscaleIfNeeded(source: Bitmap, maxDimensionPx: Int): Bitmap {
+        val safeMax = maxDimensionPx.coerceAtLeast(1)
         val longestEdge = max(source.width, source.height)
-        if (longestEdge <= maxDimensionPx || longestEdge <= 0) return source
-        val scale = maxDimensionPx.toFloat() / longestEdge.toFloat()
-        val targetWidth = (source.width * scale).toInt().coerceAtLeast(1)
-        val targetHeight = (source.height * scale).toInt().coerceAtLeast(1)
+        if (longestEdge <= safeMax || longestEdge <= 0) return source
+        val scale = safeMax.toFloat() / longestEdge.toFloat()
+        val targetWidth = (source.width * scale).roundToInt().coerceAtLeast(1)
+        val targetHeight = (source.height * scale).roundToInt().coerceAtLeast(1)
         return Bitmap.createScaledBitmap(source, targetWidth, targetHeight, true)
-    }
-
-    private fun calculateInSampleSize(width: Int, height: Int, maxDimensionPx: Int): Int {
-        var sampleSize = 1
-        var longest = max(width, height)
-        while (longest / 2 >= maxDimensionPx) {
-            sampleSize *= 2
-            longest /= 2
-        }
-        return sampleSize
     }
 
     private fun isInsideAppFilesDir(file: File): Boolean =

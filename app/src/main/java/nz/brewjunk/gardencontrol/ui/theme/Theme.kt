@@ -8,34 +8,69 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
+
+@Immutable
+data class BotanicalExtendedColors(
+    val paperCard: Color,
+    val inkBorder: Color,
+    val marigoldAccent: Color,
+    val terracottaAccent: Color,
+    val dockSurface: Color,
+    val floatingPillSurface: Color,
+)
+
+private val LightBotanicalExtendedColors = BotanicalExtendedColors(
+    paperCard = CreamPaperCard,
+    inkBorder = ParchmentInkBorder,
+    marigoldAccent = MarigoldTertiary,
+    terracottaAccent = TerracottaSecondary,
+    dockSurface = CreamPaperCard.copy(alpha = 0.92f),
+    floatingPillSurface = CreamPaperCard.copy(alpha = 0.90f),
+)
+
+private val DarkBotanicalExtendedColors = BotanicalExtendedColors(
+    paperCard = DarkHerbariumCard,
+    inkBorder = MossSubtleBorder,
+    marigoldAccent = SoftGoldDarkTertiary,
+    terracottaAccent = WarmClayDarkSecondary,
+    dockSurface = DarkHerbariumCard.copy(alpha = 0.92f),
+    floatingPillSurface = DarkHerbariumCard.copy(alpha = 0.90f),
+)
+
+val LocalBotanicalColors = staticCompositionLocalOf { LightBotanicalExtendedColors }
 
 private val DarkColorScheme = darkColorScheme(
-    primary = LeafGreenDarkPrimary,
-    onPrimary = OnLeafGreenDarkPrimary,
-    primaryContainer = LeafGreenDarkContainer,
-    onPrimaryContainer = OnLeafGreenDarkContainer,
-    secondary = SageDarkSecondary,
-    onSecondary = OnSageDarkSecondary,
-    secondaryContainer = SageDarkContainer,
-    onSecondaryContainer = OnSageDarkContainer,
-    tertiary = TerracottaDarkTertiary,
-    onTertiary = OnTerracottaDarkTertiary,
-    tertiaryContainer = TerracottaDarkContainer,
-    onTertiaryContainer = OnTerracottaDarkContainer,
-    background = MossBackground,
-    onBackground = OnMossBackground,
-    surface = MossSurface,
-    onSurface = OnMossSurface,
+    primary = SageLeafDarkPrimary,
+    onPrimary = OnSageLeafDarkPrimary,
+    primaryContainer = SageLeafDarkContainer,
+    onPrimaryContainer = OnSageLeafDarkContainer,
+    secondary = WarmClayDarkSecondary,
+    onSecondary = OnWarmClayDarkSecondary,
+    secondaryContainer = WarmClayDarkContainer,
+    onSecondaryContainer = OnWarmClayDarkContainer,
+    tertiary = SoftGoldDarkTertiary,
+    onTertiary = OnSoftGoldDarkTertiary,
+    tertiaryContainer = SoftGoldDarkContainer,
+    onTertiaryContainer = OnSoftGoldDarkContainer,
+    background = PressedMossBackground,
+    onBackground = ParchmentInkDark,
+    surface = PressedMossBackground,
+    onSurface = ParchmentInkDark,
     surfaceVariant = MossSurfaceVariant,
-    onSurfaceVariant = OnMossSurfaceVariant,
+    onSurfaceVariant = MutedParchmentInk,
     surfaceContainerLowest = MossSurfaceContainerLowest,
     surfaceContainerLow = MossSurfaceContainerLow,
     surfaceContainer = MossSurfaceContainer,
     surfaceContainerHigh = MossSurfaceContainerHigh,
     surfaceContainerHighest = MossSurfaceContainerHighest,
     outline = MossOutline,
-    outlineVariant = MossOutlineVariant,
+    outlineVariant = MossSubtleBorder,
     error = GardenErrorDark,
     onError = GardenOnErrorDark,
     errorContainer = GardenErrorContainerDark,
@@ -43,31 +78,31 @@ private val DarkColorScheme = darkColorScheme(
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = LeafGreenPrimary,
-    onPrimary = OnLeafGreenPrimary,
-    primaryContainer = LeafGreenContainer,
-    onPrimaryContainer = OnLeafGreenContainer,
-    secondary = SageSecondary,
-    onSecondary = OnSageSecondary,
-    secondaryContainer = SageContainer,
-    onSecondaryContainer = OnSageContainer,
-    tertiary = TerracottaTertiary,
-    onTertiary = OnTerracottaTertiary,
-    tertiaryContainer = TerracottaContainer,
-    onTertiaryContainer = OnTerracottaContainer,
-    background = CreamBackground,
-    onBackground = OnCreamBackground,
-    surface = CreamSurface,
-    onSurface = OnCreamSurface,
-    surfaceVariant = CreamSurfaceVariant,
-    onSurfaceVariant = OnCreamSurfaceVariant,
-    surfaceContainerLowest = CreamSurfaceContainerLowest,
-    surfaceContainerLow = CreamSurfaceContainerLow,
-    surfaceContainer = CreamSurfaceContainer,
-    surfaceContainerHigh = CreamSurfaceContainerHigh,
-    surfaceContainerHighest = CreamSurfaceContainerHighest,
-    outline = CreamOutline,
-    outlineVariant = CreamOutlineVariant,
+    primary = BotanicalGreenPrimary,
+    onPrimary = OnBotanicalGreenPrimary,
+    primaryContainer = BotanicalGreenContainer,
+    onPrimaryContainer = OnBotanicalGreenContainer,
+    secondary = TerracottaSecondary,
+    onSecondary = OnTerracottaSecondary,
+    secondaryContainer = TerracottaContainer,
+    onSecondaryContainer = OnTerracottaContainer,
+    tertiary = MarigoldTertiary,
+    onTertiary = OnMarigoldTertiary,
+    tertiaryContainer = MarigoldContainer,
+    onTertiaryContainer = OnMarigoldContainer,
+    background = ParchmentBackground,
+    onBackground = ForestInk,
+    surface = ParchmentBackground,
+    onSurface = ForestInk,
+    surfaceVariant = ParchmentSurfaceVariant,
+    onSurfaceVariant = MutedForestInk,
+    surfaceContainerLowest = ParchmentSurfaceContainerLowest,
+    surfaceContainerLow = ParchmentSurfaceContainerLow,
+    surfaceContainer = ParchmentSurfaceContainer,
+    surfaceContainerHigh = ParchmentSurfaceContainerHigh,
+    surfaceContainerHighest = ParchmentSurfaceContainerHighest,
+    outline = ParchmentOutline,
+    outlineVariant = ParchmentInkBorder,
     error = GardenErrorLight,
     onError = GardenOnErrorLight,
     errorContainer = GardenErrorContainerLight,
@@ -90,9 +125,23 @@ fun GardenControlTheme(
         else -> LightColorScheme
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        content = content,
-    )
+    val extendedColors = if (darkTheme) {
+        DarkBotanicalExtendedColors
+    } else {
+        LightBotanicalExtendedColors
+    }
+
+    val typography = if (LocalInspectionMode.current) {
+        FallbackBotanicalTypography
+    } else {
+        BotanicalTypography
+    }
+
+    CompositionLocalProvider(LocalBotanicalColors provides extendedColors) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = typography,
+            content = content,
+        )
+    }
 }
