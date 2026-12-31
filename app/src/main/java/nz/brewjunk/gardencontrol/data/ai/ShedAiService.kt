@@ -2,6 +2,7 @@ package nz.brewjunk.gardencontrol.data.ai
 
 import android.graphics.Bitmap
 import com.google.firebase.ai.FirebaseAI
+import com.google.firebase.ai.type.ResponseStoppedException
 import com.google.firebase.ai.type.Schema
 import com.google.firebase.ai.type.content
 import com.google.firebase.ai.type.generationConfig
@@ -117,8 +118,26 @@ class ShedAiService(
             }
         } catch (ce: CancellationException) {
             throw ce
+        } catch (stopped: ResponseStoppedException) {
+            Result.failure(
+                IllegalStateException(
+                    AiConfig.friendlyAiErrorMessage(
+                        error = stopped,
+                        fallback = "Label scan was interrupted. Try again with a clearer photo.",
+                    ),
+                    stopped,
+                ),
+            )
         } catch (e: Exception) {
-            Result.failure(e)
+            Result.failure(
+                IllegalStateException(
+                    AiConfig.friendlyAiErrorMessage(
+                        error = e,
+                        fallback = "Couldn't scan the label right now. Check your connection or add the item manually.",
+                    ),
+                    e,
+                ),
+            )
         }
     }
 }

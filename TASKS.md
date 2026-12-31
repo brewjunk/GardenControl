@@ -80,8 +80,8 @@ Work through **one phase (or 1–2 tasks) at a time**. Run `.\gradlew.bat assemb
 
 \## Phase 8: Polish & End-to-End Verification
 
-\- [ ] **8.1** Audit empty states, offline error messages (AI calls fail gracefully while local map/plants/shed/tasks remain 100% usable offline), and dark-mode contrast across all screens.
+\- [x] **8.1** Audit empty states, offline error messages (AI calls fail gracefully while local map/plants/shed/tasks remain 100% usable offline), and dark-mode contrast across all screens.
 
-\- [ ] **8.2** Verify all `@Preview` composables compile and render cleanly.
+\- [x] **8.2** Verify all `@Preview` composables compile and render cleanly.
 
-\- [ ] **8.3** Run final full verification: `.\gradlew.bat assembleDebug testDebugUnitTest`.
+\- [x] **8.3** Run final full verification: `.\gradlew.bat assembleDebug testDebugUnitTest`.

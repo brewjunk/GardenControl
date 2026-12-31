@@ -76,6 +76,7 @@
   - `MAX_PHOTO_DIMENSION_PX = 1024`, `PHOTO_JPEG_QUALITY = 85`, `MAX_MAP_DIMENSION_PX = 1536`
   - `DEFAULT_HEMISPHERE = "Southern Hemisphere"`, `DEFAULT_CLIMATE_ZONE = "Temperate Oceanic — Christchurch, NZ"`
   - `BUDGET_FIRST_SYSTEM_RULE: String`, `ai: FirebaseAI`
+  - `friendlyAiErrorMessage(error: Throwable, fallback: String): String`
 
 ## `data/local/LocalImageStore.kt`
 - `enum class ImageBucket(val folderName: String, val maxDimensionPx: Int) { MAPS, PLANTS, SHED }`

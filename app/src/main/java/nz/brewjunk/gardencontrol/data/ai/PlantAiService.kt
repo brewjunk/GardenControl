@@ -2,6 +2,7 @@ package nz.brewjunk.gardencontrol.data.ai
 
 import android.graphics.Bitmap
 import com.google.firebase.ai.FirebaseAI
+import com.google.firebase.ai.type.ResponseStoppedException
 import com.google.firebase.ai.type.Schema
 import com.google.firebase.ai.type.content
 import com.google.firebase.ai.type.generationConfig
@@ -191,8 +192,26 @@ class PlantAiService(
             }
         } catch (ce: CancellationException) {
             throw ce
+        } catch (stopped: ResponseStoppedException) {
+            Result.failure(
+                IllegalStateException(
+                    AiConfig.friendlyAiErrorMessage(
+                        error = stopped,
+                        fallback = "Plant analysis was interrupted. Try again with a clearer photo.",
+                    ),
+                    stopped,
+                ),
+            )
         } catch (e: Exception) {
-            Result.failure(e)
+            Result.failure(
+                IllegalStateException(
+                    AiConfig.friendlyAiErrorMessage(
+                        error = e,
+                        fallback = "Couldn't analyze the plant photo right now. Check your connection or enter details manually.",
+                    ),
+                    e,
+                ),
+            )
         }
     }
 
@@ -218,8 +237,26 @@ class PlantAiService(
             }
         } catch (ce: CancellationException) {
             throw ce
+        } catch (stopped: ResponseStoppedException) {
+            Result.failure(
+                IllegalStateException(
+                    AiConfig.friendlyAiErrorMessage(
+                        error = stopped,
+                        fallback = "Health re-check was interrupted. Try again with a clearer photo.",
+                    ),
+                    stopped,
+                ),
+            )
         } catch (e: Exception) {
-            Result.failure(e)
+            Result.failure(
+                IllegalStateException(
+                    AiConfig.friendlyAiErrorMessage(
+                        error = e,
+                        fallback = "Couldn't run the health re-check right now. Your plant record is safe offline.",
+                    ),
+                    e,
+                ),
+            )
         }
     }
 }

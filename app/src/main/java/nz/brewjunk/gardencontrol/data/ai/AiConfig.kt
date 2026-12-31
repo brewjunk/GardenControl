@@ -4,6 +4,11 @@ import com.google.firebase.Firebase
 import com.google.firebase.ai.FirebaseAI
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.GenerativeBackend
+import com.google.firebase.ai.type.ResponseStoppedException
+import java.io.IOException
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 
 object AiConfig {
     const val PLANT_EXPERT_MODEL = "gemini-4-neon"
@@ -28,5 +33,28 @@ Always align seasonal advice with the provided hemisphere, climate zone, and cur
 
     val ai: FirebaseAI by lazy {
         Firebase.ai(backend = GenerativeBackend.googleAI())
+    }
+
+    fun friendlyAiErrorMessage(error: Throwable, fallback: String): String {
+        val causes = generateSequence(error) { it.cause }.take(6).toList()
+        if (causes.any { it is ResponseStoppedException }) {
+            return "The AI response was interrupted. Please try again with a clearer photo."
+        }
+        val isNetworkError = causes.any { cause ->
+            cause is UnknownHostException ||
+                cause is ConnectException ||
+                cause is SocketTimeoutException ||
+                cause is IOException
+        }
+        val raw = error.message?.trim().orEmpty()
+        val looksOffline = isNetworkError ||
+            raw.contains("Unable to resolve host", ignoreCase = true) ||
+            raw.contains("Failed to connect", ignoreCase = true) ||
+            raw.contains("Network", ignoreCase = true) ||
+            raw.contains("timeout", ignoreCase = true)
+        if (looksOffline) {
+            return "You appear to be offline. Local maps, plants, shed, and tasks still work—try the AI step again when connected."
+        }
+        return raw.takeIf { it.isNotBlank() } ?: fallback
     }
 }

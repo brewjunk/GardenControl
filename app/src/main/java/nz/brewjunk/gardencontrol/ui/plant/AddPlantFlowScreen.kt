@@ -88,6 +88,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontStyle
@@ -1412,7 +1413,11 @@ private fun ColorSwatchRow(
                         Icon(
                             imageVector = Icons.Rounded.Check,
                             contentDescription = "Selected color",
-                            tint = Color.White,
+                            tint = if (color.luminance() > 0.5f) {
+                                Color(0xFF1E2920)
+                            } else {
+                                Color.White
+                            },
                             modifier = Modifier.size(16.dp),
                         )
                     }

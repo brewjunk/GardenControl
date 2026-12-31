@@ -71,8 +71,10 @@ class MapCartoonizerService(
         } catch (e: Exception) {
             Result.failure(
                 MapGenerationException(
-                    message = e.message?.takeIf { it.isNotBlank() }
-                        ?: "Cartoon map generation failed. Check your connection and try again.",
+                    message = AiConfig.friendlyAiErrorMessage(
+                        error = e,
+                        fallback = "Cartoon map generation failed. Check your connection and try again.",
+                    ),
                     cause = e,
                 ),
             )
