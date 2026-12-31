@@ -40,6 +40,7 @@ import nz.brewjunk.gardencontrol.ui.components.DockNavItem
 import nz.brewjunk.gardencontrol.ui.components.FloatingBottomDock
 import nz.brewjunk.gardencontrol.ui.map.MapScreen
 import nz.brewjunk.gardencontrol.ui.plant.AddPlantFlowScreen
+import nz.brewjunk.gardencontrol.ui.schedule.ScheduleScreen
 import nz.brewjunk.gardencontrol.ui.shed.ShedScreen
 import nz.brewjunk.gardencontrol.ui.theme.GardenControlTheme
 
@@ -132,11 +133,15 @@ fun GardenAppShell(
                     }
                 }
                 composable<GardenRoute.Schedule> {
-                    PlaceholderScreen(
-                        title = "Seasonal Schedule",
-                        subtitle = "Track pruning, feeding, and seasonal reminders across all your properties.",
-                        illustration = BotanicalIllustration.BOTANICAL_SPRIG,
-                    )
+                    if (appContainer != null) {
+                        ScheduleScreen(appContainer = appContainer)
+                    } else {
+                        PlaceholderScreen(
+                            title = "Seasonal Schedule",
+                            subtitle = "Track pruning, feeding, and seasonal reminders across all your properties.",
+                            illustration = BotanicalIllustration.BOTANICAL_SPRIG,
+                        )
+                    }
                 }
                 composable<GardenRoute.Shed> {
                     if (appContainer != null) {

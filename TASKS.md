@@ -70,13 +70,13 @@ Work through **one phase (or 1–2 tasks) at a time**. Run `.\gradlew.bat assemb
 
 \## Phase 7: Timetable Screen & WorkManager Notifications
 
-\- [ ] **7.1** Build `ScheduleViewModel` and `ScheduleScreen`: property filter chips, show/hide tenant-handled toggle, sections for **Overdue**, **Due Soon**, and **Upcoming**, 1-tap complete, snooze (+3 days / +1 week), and custom manual task creation.
+\- [x] **7.1** Build `ScheduleViewModel` and `ScheduleScreen`: property filter chips, show/hide tenant-handled toggle, sections for **Overdue**, **Due Soon**, and **Upcoming**, 1-tap complete, snooze (+3 days / +1 week), and custom manual task creation.
 
-\- [ ] **7.2** Implement `GardenReminderWorker` (`CoroutineWorker`) + `NotificationHelper` (notification channel, daily periodic WorkManager schedule, grouped summary notification for due/overdue `OWNER` tasks).
+\- [x] **7.2** Implement `GardenReminderWorker` (`CoroutineWorker`) + `NotificationHelper` (notification channel, daily periodic WorkManager schedule, grouped summary notification for due/overdue `OWNER` tasks).
 
-\- [ ] **7.3** Add notification permission prompt (`POST_NOTIFICATIONS` on API 33+) and reminder toggle/time preference in a lightweight Settings sheet accessible from the top bar.
+\- [x] **7.3** Add notification permission prompt (`POST_NOTIFICATIONS` on API 33+) and reminder toggle/time preference in a lightweight Settings sheet accessible from the top bar.
 
-\- [ ] **7.4** Verify build + unit tests pass.
+\- [x] **7.4** Verify build + unit tests pass.
 
 \## Phase 8: Polish & End-to-End Verification
 

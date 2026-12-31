@@ -3,21 +3,23 @@
 ## File Tree (`app/src/{main,test}/java/nz/brewjunk/gardencontrol/`)
 - `main/`: `GardenControlApp.kt`, `MainActivity.kt`
   - `data/ai/`: `AiConfig.kt`, `MapCartoonizerService.kt`, `PlantAiParser.kt`, `PlantAiService.kt`, `ShedAiService.kt`
-  - `data/local/`: `Entities.kt`, `GardenDaos.kt`, `GardenDatabase.kt`, `GardenTypeConverters.kt`, `LocalImageStore.kt`
+  - `data/local/`: `Entities.kt`, `GardenDaos.kt`, `GardenDatabase.kt`, `GardenTypeConverters.kt`, `LocalImageStore.kt`, `ReminderPreferences.kt`
   - `data/map/`: `AerialTileFetcher.kt`
   - `data/model/`: `GardenEnums.kt`
   - `data/repository/`: `PlantRepository.kt`, `PropertyRepository.kt`, `ScheduleRepository.kt`, `ShedRepository.kt`
   - `di/`: `AppContainer.kt`
-  - `domain/`: `MapCoordinateTransform.kt`, `ShedItemMatcher.kt`, `TaskScheduleCalculator.kt`, `TileMath.kt`
+  - `domain/`: `MapCoordinateTransform.kt`, `ScheduleOrganizer.kt`, `ShedItemMatcher.kt`, `TaskScheduleCalculator.kt`, `TileMath.kt`
+  - `notifications/`: `GardenReminderWorker.kt`, `NotificationHelper.kt`
   - `ui/components/`: `BotanicalComponents.kt`
   - `ui/map/`: `AerialFinderSheet.kt`, `MapScreen.kt`, `MapViewModel.kt`, `PlantDetailSheet.kt`, `PlantMarkerCanvas.kt`, `PropertyEditorSheet.kt`, `PropertyMapCanvas.kt`
   - `ui/navigation/`: `GardenNav.kt`
   - `ui/plant/`: `AddPlantFlowScreen.kt`, `AddPlantViewModel.kt`
+  - `ui/schedule/`: `AddTaskDialog.kt`, `ReminderSettingsSheet.kt`, `ScheduleScreen.kt`, `ScheduleViewModel.kt`
   - `ui/shed/`: `ShedScreen.kt`, `ShedViewModel.kt`
   - `ui/theme/`: `Color.kt`, `Theme.kt`, `Type.kt`
 - `test/`: `ExampleUnitTest.kt`
   - `data/ai/`: `PlantAiServiceTest.kt`, `ShedAiServiceTest.kt`
-  - `domain/`: `MapCoordinateTransformTest.kt`, `ShedItemMatcherTest.kt`, `TaskScheduleCalculatorTest.kt`, `TileMathTest.kt`
+  - `domain/`: `MapCoordinateTransformTest.kt`, `ScheduleOrganizerTest.kt`, `ShedItemMatcherTest.kt`, `TaskScheduleCalculatorTest.kt`, `TileMathTest.kt`
   - `ui/map/`: `PropertyFormStateTest.kt` | `ui/shed/`: `ShedUiStateTest.kt`
 
 ## `di/AppContainer.kt`
@@ -100,3 +102,29 @@
 - `@Composable fun FloatingBottomDock(items: List<DockNavItem>, selectedIndex: Int, onSelectIndex: (Int) -> Unit, modifier: Modifier = Modifier)`
 - `enum class BotanicalIllustration { TERRACOTTA_POT, GARDEN_TOOLS, BOTANICAL_SPRIG }`
 - `@Composable fun BotanicalEmptyState(illustration: BotanicalIllustration, title: String, subtitle: String, modifier: Modifier = Modifier, primaryAction: (@Composable () -> Unit)? = null, secondaryAction: (@Composable () -> Unit)? = null)`
+
+## `domain/ScheduleOrganizer.kt`
+- `enum class ScheduleBucket { OVERDUE, DUE_SOON, UPCOMING }`
+- `data class GroupedSchedule(val overdue: List<ScheduleTaskItem>, val dueSoon: List<ScheduleTaskItem>, val upcoming: List<ScheduleTaskItem>) { val totalCount: Int; val isEmpty: Boolean }`
+- `data class ReminderSummary(val totalCount: Int, val overdueCount: Int, val propertyLines: List<String>, val headline: String, val body: String)`
+- `object ScheduleOrganizer`
+  - `classifyBucket(nextDueAtEpochMillis: Long, referenceDate: LocalDate = LocalDate.now(), zoneId: ZoneId = ZoneId.systemDefault()): ScheduleBucket`
+  - `groupTasks(items: List<ScheduleTaskItem>, referenceDate: LocalDate = LocalDate.now(), zoneId: ZoneId = ZoneId.systemDefault()): GroupedSchedule`
+  - `buildReminderSummary(dueTasks: List<ScheduleTaskItem>, referenceDate: LocalDate = LocalDate.now(), zoneId: ZoneId = ZoneId.systemDefault()): ReminderSummary?`
+  - `computeInitialDelayMillis(now: LocalDateTime, targetHour: Int, targetMinute: Int): Long`
+
+## `data/local/ReminderPreferences.kt`
+- `data class ReminderSettings(val enabled: Boolean = false, val hour: Int = 8, val minute: Int = 0) { fun formattedTime(): String }`
+- `class ReminderPreferences(context: Context)`: `load(): ReminderSettings`; `save(settings: ReminderSettings)`
+
+## `notifications/`
+- `object NotificationHelper`: `CHANNEL_ID`, `NOTIFICATION_ID`, `ensureChannel(context: Context)`, `hasNotificationPermission(context: Context): Boolean`, `showSummaryNotification(context: Context, summary: ReminderSummary): Boolean`
+- `class GardenReminderWorker(appContext: Context, params: WorkerParameters) : CoroutineWorker`: `companion.WORK_NAME`, `scheduleDaily(context: Context, hour: Int, minute: Int)`, `cancel(context: Context)`
+
+## `ui/schedule/`
+- `ScheduleViewModel(appContext, propertyRepository, plantRepository, shedRepository, scheduleRepository, reminderPreferences)` + `factory(appContainer: AppContainer)`
+  - `PlantChoice`, `ScheduleUiState`, `uiState: StateFlow<ScheduleUiState>`
+  - `selectProperty`, `setIncludeTenantTasks`, `markTaskDone`, `snoozeTask`, `deleteTask`, `createCustomTask`, `updateReminderSettings`, `openSettingsSheet`/`closeSettingsSheet`, `openAddTaskDialog`/`closeAddTaskDialog`, `clearSnackbar`
+- `ScheduleScreen(appContainer: AppContainer)` / `ScheduleScreenContent(...)`
+- `ReminderSettingsSheet(settings, onDismiss, onSave)` (handles `POST_NOTIFICATIONS` on API 33+)
+- `AddTaskDialog(plants, shedItems, onDismiss, onCreate)`
