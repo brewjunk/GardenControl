@@ -50,13 +50,13 @@ Work through **one phase (or 1–2 tasks) at a time**. Run `.\gradlew.bat assemb
 
 \## Phase 5: Add Plant Flow & Shed-Aware AI Identification
 
-\- [ ] **5.1** Implement `PlantAiService` using `gemini-4-neon` with structured JSON schema; inject property climate/hemisphere, current month, `tenantHandledTasks`, and `IN_STOCK`/`LOW` shed items with the strict budget-first system instruction.
+\- [x] **5.1** Implement `PlantAiService` using `gemini-4-neon` with structured JSON schema; inject property climate/hemisphere, current month, `tenantHandledTasks`, and `IN_STOCK`/`LOW` shed items with the strict budget-first system instruction.
 
-\- [ ] **5.2** Build multi-step `AddPlantFlow`: (1) Take/pick plant photo -> (2) Tap position on interactive property map (with zoom & satellite peek) -> (3) AI analysis loading state -> (4) Editable review form (name, nickname, archetype/color picker, care summary, editable task list showing matched shed items or purchase flags) -> Save to Room.
+\- [x] **5.2** Build multi-step `AddPlantFlow`: (1) Take/pick plant photo -> (2) Tap position on interactive property map (with zoom & satellite peek) -> (3) AI analysis loading state -> (4) Editable review form (name, nickname, archetype/color picker, care summary, editable task list showing matched shed items or purchase flags) -> Save to Room.
 
-\- [ ] **5.3** Add unit tests for JSON-to-domain mapping and shed item matching logic.
+\- [x] **5.3** Add unit tests for JSON-to-domain mapping and shed item matching logic.
 
-\- [ ] **5.4** Verify build + unit tests pass.
+\- [x] **5.4** Verify build + unit tests pass.
 
 \## Phase 6: Plant Overview Sheet, Progress Photos & Care Logs
 

@@ -4,6 +4,7 @@ import android.content.Context
 import com.google.firebase.ai.FirebaseAI
 import nz.brewjunk.gardencontrol.data.ai.AiConfig
 import nz.brewjunk.gardencontrol.data.ai.MapCartoonizerService
+import nz.brewjunk.gardencontrol.data.ai.PlantAiService
 import nz.brewjunk.gardencontrol.data.ai.ShedAiService
 import nz.brewjunk.gardencontrol.data.local.GardenDatabase
 import nz.brewjunk.gardencontrol.data.local.LocalImageStore
@@ -58,6 +59,10 @@ class AppContainer(context: Context) {
 
     val shedAiService: ShedAiService by lazy {
         ShedAiService(firebaseAi)
+    }
+
+    val plantAiService: PlantAiService by lazy {
+        PlantAiService(firebaseAi)
     }
 
     val mapCartoonizerService: MapCartoonizerService by lazy {

@@ -31,6 +31,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import kotlinx.serialization.Serializable
 import nz.brewjunk.gardencontrol.di.AppContainer
 import nz.brewjunk.gardencontrol.ui.components.BotanicalEmptyState
@@ -38,6 +39,7 @@ import nz.brewjunk.gardencontrol.ui.components.BotanicalIllustration
 import nz.brewjunk.gardencontrol.ui.components.DockNavItem
 import nz.brewjunk.gardencontrol.ui.components.FloatingBottomDock
 import nz.brewjunk.gardencontrol.ui.map.MapScreen
+import nz.brewjunk.gardencontrol.ui.plant.AddPlantFlowScreen
 import nz.brewjunk.gardencontrol.ui.shed.ShedScreen
 import nz.brewjunk.gardencontrol.ui.theme.GardenControlTheme
 
@@ -50,6 +52,9 @@ sealed interface GardenRoute {
 
     @Serializable
     data object Shed : GardenRoute
+
+    @Serializable
+    data class AddPlant(val propertyId: Long) : GardenRoute
 }
 
 private data class TopLevelTab(
@@ -97,7 +102,8 @@ fun GardenAppShell(
 
     val selectedIndex = TopLevelTabs.indexOfFirst { tab ->
         currentDestination?.hasRoute(tab.route::class) == true
-    }.let { if (it < 0) 0 else it }
+    }
+    val showBottomDock = selectedIndex >= 0
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -111,7 +117,12 @@ fun GardenAppShell(
             ) {
                 composable<GardenRoute.Map> {
                     if (appContainer != null) {
-                        MapScreen(appContainer = appContainer)
+                        MapScreen(
+                            appContainer = appContainer,
+                            onAddPlantClick = { propertyId ->
+                                navController.navigate(GardenRoute.AddPlant(propertyId))
+                            },
+                        )
                     } else {
                         PlaceholderScreen(
                             title = "Garden Map",
@@ -138,23 +149,36 @@ fun GardenAppShell(
                         )
                     }
                 }
+                composable<GardenRoute.AddPlant> { entry ->
+                    val route = entry.toRoute<GardenRoute.AddPlant>()
+                    if (appContainer != null) {
+                        AddPlantFlowScreen(
+                            propertyId = route.propertyId,
+                            appContainer = appContainer,
+                            onClose = { navController.popBackStack() },
+                            onPlantSaved = { navController.popBackStack() },
+                        )
+                    }
+                }
             }
 
-            FloatingBottomDock(
-                items = TopLevelTabs.map { it.dockItem },
-                selectedIndex = selectedIndex,
-                onSelectIndex = { index ->
-                    val target = TopLevelTabs[index].route
-                    navController.navigate(target) {
-                        popUpTo(navController.graph.findStartDestination().id) {
-                            saveState = true
+            if (showBottomDock) {
+                FloatingBottomDock(
+                    items = TopLevelTabs.map { it.dockItem },
+                    selectedIndex = selectedIndex,
+                    onSelectIndex = { index ->
+                        val target = TopLevelTabs[index].route
+                        navController.navigate(target) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
                         }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
-                },
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
+                    },
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
         }
     }
 }

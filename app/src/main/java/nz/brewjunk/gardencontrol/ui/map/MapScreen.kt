@@ -45,6 +45,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -95,6 +96,7 @@ import java.time.LocalDate
 @Composable
 fun MapScreen(
     appContainer: AppContainer,
+    onAddPlantClick: (Long) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val viewModel: MapViewModel = viewModel(factory = MapViewModel.factory(appContainer))
@@ -164,6 +166,9 @@ fun MapScreen(
         onGenerateCartoonMapClick = viewModel::generateCartoonMap,
         onTogglePeekSatellite = viewModel::togglePeekSatellite,
         onSelectPlant = viewModel::selectPlant,
+        onAddPlantClick = {
+            uiState.activeProperty?.id?.let(onAddPlantClick)
+        },
         onDismissMapGenerationError = viewModel::dismissMapGenerationError,
         onDismissStatusMessage = viewModel::dismissStatusMessage,
         onDismissErrorMessage = viewModel::dismissErrorMessage,
@@ -202,6 +207,7 @@ internal fun MapScreenContent(
     onGenerateCartoonMapClick: () -> Unit,
     onTogglePeekSatellite: () -> Unit,
     onSelectPlant: (Long?) -> Unit,
+    onAddPlantClick: () -> Unit,
     onDismissMapGenerationError: () -> Unit,
     onDismissStatusMessage: () -> Unit,
     onDismissErrorMessage: () -> Unit,
@@ -457,6 +463,23 @@ internal fun MapScreenContent(
                 val property = activeProperty!!
                 val hasCartoon = !property.cartoonMapImagePath.isNullOrBlank()
                 val hasSatellite = !property.satelliteImagePath.isNullOrBlank()
+
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    ExtendedFloatingActionButton(
+                        onClick = onAddPlantClick,
+                        shape = RoundedCornerShape(22.dp),
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Rounded.Add,
+                                contentDescription = null,
+                            )
+                        },
+                        text = { Text("Add Plant") },
+                        modifier = Modifier.align(Alignment.CenterEnd),
+                    )
+                }
 
                 FloatingMapActionPill(
                     hasCartoon = hasCartoon,
@@ -984,6 +1007,7 @@ private fun MapScreenActiveLightPreview() {
             onGenerateCartoonMapClick = {},
             onTogglePeekSatellite = {},
             onSelectPlant = {},
+            onAddPlantClick = {},
             onDismissMapGenerationError = {},
             onDismissStatusMessage = {},
             onDismissErrorMessage = {},
@@ -1030,6 +1054,7 @@ private fun MapScreenEmptyDarkPreview() {
             onGenerateCartoonMapClick = {},
             onTogglePeekSatellite = {},
             onSelectPlant = {},
+            onAddPlantClick = {},
             onDismissMapGenerationError = {},
             onDismissStatusMessage = {},
             onDismissErrorMessage = {},
