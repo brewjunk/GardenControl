@@ -1,0 +1,194 @@
+package nz.brewjunk.gardencontrol.domain
+
+import nz.brewjunk.gardencontrol.data.model.RecurrenceType
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import java.time.LocalDate
+import java.time.ZoneOffset
+
+class TaskScheduleCalculatorTest {
+    private val utc = ZoneOffset.UTC
+
+    @Test
+    fun intervalDays_afterCompletion_addsInterval() {
+        val completionDate = LocalDate.of(2026, 12, 20)
+        val nextDue = TaskScheduleCalculator.computeNextDueAfterCompletion(
+            recurrenceType = RecurrenceType.INTERVAL_DAYS,
+            intervalDays = 14,
+            completionDate = completionDate,
+            zoneId = utc,
+        )
+
+        assertEquals(
+            LocalDate.of(2027, 1, 3),
+            TaskScheduleCalculator.toLocalDate(nextDue!!, utc),
+        )
+    }
+
+    @Test
+    fun intervalDays_nonPositiveInterval_clampsToOneDay() {
+        val completionDate = LocalDate.of(2026, 6, 10)
+        val nextDue = TaskScheduleCalculator.computeNextDueAfterCompletion(
+            recurrenceType = RecurrenceType.INTERVAL_DAYS,
+            intervalDays = 0,
+            completionDate = completionDate,
+            zoneId = utc,
+        )
+
+        assertEquals(
+            LocalDate.of(2026, 6, 11),
+            TaskScheduleCalculator.toLocalDate(nextDue!!, utc),
+        )
+    }
+
+    @Test
+    fun intervalDays_initialDue_respectsImmediateFlag() {
+        val ref = LocalDate.of(2026, 5, 1)
+        val immediate = TaskScheduleCalculator.computeInitialDueAt(
+            recurrenceType = RecurrenceType.INTERVAL_DAYS,
+            intervalDays = 30,
+            referenceDate = ref,
+            dueImmediatelyForInterval = true,
+            zoneId = utc,
+        )
+        val deferred = TaskScheduleCalculator.computeInitialDueAt(
+            recurrenceType = RecurrenceType.INTERVAL_DAYS,
+            intervalDays = 30,
+            referenceDate = ref,
+            dueImmediatelyForInterval = false,
+            zoneId = utc,
+        )
+
+        assertEquals(LocalDate.of(2026, 5, 1), TaskScheduleCalculator.toLocalDate(immediate, utc))
+        assertEquals(LocalDate.of(2026, 5, 31), TaskScheduleCalculator.toLocalDate(deferred, utc))
+    }
+
+    @Test
+    fun seasonalMonths_initialDue_inActiveMonthReturnsReferenceDate() {
+        val ref = LocalDate.of(2026, 6, 15)
+        val due = TaskScheduleCalculator.computeInitialDueAt(
+            recurrenceType = RecurrenceType.SEASONAL_MONTHS,
+            activeMonths = listOf(7, 6),
+            referenceDate = ref,
+            zoneId = utc,
+        )
+
+        assertEquals(LocalDate.of(2026, 6, 15), TaskScheduleCalculator.toLocalDate(due, utc))
+    }
+
+    @Test
+    fun seasonalMonths_afterCompletion_advancesToNextActiveMonthInSameYear() {
+        val completionDate = LocalDate.of(2026, 6, 15)
+        val nextDue = TaskScheduleCalculator.computeNextDueAfterCompletion(
+            recurrenceType = RecurrenceType.SEASONAL_MONTHS,
+            activeMonths = listOf(6, 7),
+            completionDate = completionDate,
+            zoneId = utc,
+        )
+
+        assertEquals(
+            LocalDate.of(2026, 7, 1),
+            TaskScheduleCalculator.toLocalDate(nextDue!!, utc),
+        )
+    }
+
+    @Test
+    fun seasonalMonths_afterCompletion_rollsOverToNextYear() {
+        val completionDate = LocalDate.of(2026, 7, 20)
+        val nextDue = TaskScheduleCalculator.computeNextDueAfterCompletion(
+            recurrenceType = RecurrenceType.SEASONAL_MONTHS,
+            activeMonths = listOf(7, 6, 15, 0),
+            completionDate = completionDate,
+            zoneId = utc,
+        )
+
+        assertEquals(
+            LocalDate.of(2027, 6, 1),
+            TaskScheduleCalculator.toLocalDate(nextDue!!, utc),
+        )
+    }
+
+    @Test
+    fun seasonalMonths_singleMonth_rollsOverOneYear() {
+        val completionDate = LocalDate.of(2026, 8, 5)
+        val nextDue = TaskScheduleCalculator.computeNextDueAfterCompletion(
+            recurrenceType = RecurrenceType.SEASONAL_MONTHS,
+            activeMonths = listOf(8),
+            completionDate = completionDate,
+            zoneId = utc,
+        )
+
+        assertEquals(
+            LocalDate.of(2027, 8, 1),
+            TaskScheduleCalculator.toLocalDate(nextDue!!, utc),
+        )
+    }
+
+    @Test
+    fun seasonalMonths_emptyOrInvalid_returnsNullOnCompletion() {
+        val nextDue = TaskScheduleCalculator.computeNextDueAfterCompletion(
+            recurrenceType = RecurrenceType.SEASONAL_MONTHS,
+            activeMonths = listOf(0, 13),
+            completionDate = LocalDate.of(2026, 3, 10),
+            zoneId = utc,
+        )
+
+        assertNull(nextDue)
+    }
+
+    @Test
+    fun oneOff_afterCompletion_returnsNull() {
+        val nextDue = TaskScheduleCalculator.computeNextDueAfterCompletion(
+            recurrenceType = RecurrenceType.ONE_OFF,
+            completionDate = LocalDate.of(2026, 3, 10),
+            zoneId = utc,
+        )
+
+        assertNull(nextDue)
+    }
+
+    @Test
+    fun snooze_overdueTask_snoozesFromToday() {
+        val overdue = TaskScheduleCalculator.startOfDayEpochMillis(LocalDate.of(2026, 12, 1), utc)
+        val today = LocalDate.of(2026, 12, 31)
+        val snoozed = TaskScheduleCalculator.computeSnoozedDueAt(
+            currentDueAt = overdue,
+            days = 3,
+            referenceDate = today,
+            zoneId = utc,
+        )
+
+        assertEquals(LocalDate.of(2027, 1, 3), TaskScheduleCalculator.toLocalDate(snoozed, utc))
+    }
+
+    @Test
+    fun snooze_futureTask_snoozesFromExistingDueDate() {
+        val futureDue = TaskScheduleCalculator.startOfDayEpochMillis(LocalDate.of(2027, 1, 5), utc)
+        val today = LocalDate.of(2026, 12, 31)
+        val snoozed = TaskScheduleCalculator.computeSnoozedDueAt(
+            currentDueAt = futureDue,
+            days = 7,
+            referenceDate = today,
+            zoneId = utc,
+        )
+
+        assertEquals(LocalDate.of(2027, 1, 12), TaskScheduleCalculator.toLocalDate(snoozed, utc))
+    }
+
+    @Test
+    fun intervalDays_leapYearBoundary_advancesCorrectly() {
+        val completionDate = LocalDate.of(2028, 2, 27)
+        val nextDue = TaskScheduleCalculator.computeNextDueAfterCompletion(
+            recurrenceType = RecurrenceType.INTERVAL_DAYS,
+            intervalDays = 3,
+            completionDate = completionDate,
+            zoneId = utc,
+        )
+
+        assertEquals(
+            LocalDate.of(2028, 3, 1),
+            TaskScheduleCalculator.toLocalDate(nextDue!!, utc),
+        )
+    }
+}

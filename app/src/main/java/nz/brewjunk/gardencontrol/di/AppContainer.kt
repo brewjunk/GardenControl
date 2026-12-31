@@ -1,0 +1,63 @@
+package nz.brewjunk.gardencontrol.di
+
+import android.content.Context
+import com.google.firebase.ai.FirebaseAI
+import nz.brewjunk.gardencontrol.data.ai.AiConfig
+import nz.brewjunk.gardencontrol.data.local.GardenDatabase
+import nz.brewjunk.gardencontrol.data.local.LocalImageStore
+import nz.brewjunk.gardencontrol.data.repository.PlantRepository
+import nz.brewjunk.gardencontrol.data.repository.PropertyRepository
+import nz.brewjunk.gardencontrol.data.repository.ScheduleRepository
+import nz.brewjunk.gardencontrol.data.repository.ShedRepository
+
+/**
+ * Lightweight manual dependency container instantiated once in [nz.brewjunk.gardencontrol.GardenControlApp].
+ */
+class AppContainer(context: Context) {
+    val appContext: Context = context.applicationContext
+
+    val firebaseAi: FirebaseAI
+        get() = AiConfig.ai
+
+    val database: GardenDatabase by lazy {
+        GardenDatabase.getInstance(appContext)
+    }
+
+    val imageStore: LocalImageStore by lazy {
+        LocalImageStore(appContext)
+    }
+
+    val propertyRepository: PropertyRepository by lazy {
+        PropertyRepository(
+            propertyDao = database.propertyDao(),
+            gardenZoneDao = database.gardenZoneDao(),
+            plantDao = database.plantDao(),
+            imageStore = imageStore,
+        )
+    }
+
+    val plantRepository: PlantRepository by lazy {
+        PlantRepository(
+            database = database,
+            plantDao = database.plantDao(),
+            careTaskDao = database.careTaskDao(),
+            careLogDao = database.careLogDao(),
+            imageStore = imageStore,
+        )
+    }
+
+    val shedRepository: ShedRepository by lazy {
+        ShedRepository(
+            shedItemDao = database.shedItemDao(),
+            imageStore = imageStore,
+        )
+    }
+
+    val scheduleRepository: ScheduleRepository by lazy {
+        ScheduleRepository(
+            database = database,
+            careTaskDao = database.careTaskDao(),
+            careLogDao = database.careLogDao(),
+        )
+    }
+}
