@@ -1,6 +1,7 @@
 package nz.brewjunk.gardencontrol.data.local
 
 import android.content.Context
+import androidx.core.content.edit
 
 data class ReminderSettings(
     val enabled: Boolean = false,
@@ -25,11 +26,11 @@ class ReminderPreferences(context: Context) {
     )
 
     fun save(settings: ReminderSettings) {
-        prefs.edit()
-            .putBoolean(KEY_ENABLED, settings.enabled)
-            .putInt(KEY_HOUR, settings.hour.coerceIn(0, 23))
-            .putInt(KEY_MINUTE, settings.minute.coerceIn(0, 59))
-            .apply()
+        prefs.edit {
+            putBoolean(KEY_ENABLED, settings.enabled)
+                .putInt(KEY_HOUR, settings.hour.coerceIn(0, 23))
+                .putInt(KEY_MINUTE, settings.minute.coerceIn(0, 59))
+        }
     }
 
     companion object {

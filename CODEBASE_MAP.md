@@ -19,7 +19,7 @@
   - `ui/shed/`: `ShedScreen.kt`, `ShedViewModel.kt`
   - `ui/splash/`: `BotanicalSplashScreen.kt`
   - `ui/theme/`: `Color.kt`, `Theme.kt`, `Type.kt`
-- `test/`: `ExampleUnitTest.kt`
+- `test/`:
   - `data/ai/`: `PlantAiServiceTest.kt`, `SecurityHardeningTest.kt`, `ShedAiServiceTest.kt`
   - `domain/`: `MapCoordinateTransformTest.kt`, `ScheduleOrganizerTest.kt`, `SecurityUtilsTest.kt`, `ShedItemMatcherTest.kt`, `SplashTimingTest.kt`, `TaskScheduleCalculatorTest.kt`, `TileMathTest.kt`
 - `debug/` & `release/`: `AppCheckInstaller.kt` (source-set split for Debug vs. Play Integrity App Check)

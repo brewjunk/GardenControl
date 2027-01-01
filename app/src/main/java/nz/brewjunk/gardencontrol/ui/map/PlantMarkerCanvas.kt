@@ -104,13 +104,13 @@ fun PlantMarkerCanvas(
     primaryColorHex: String,
     accentColorHex: String,
     canopySize: CanopySize,
+    modifier: Modifier = Modifier,
     dueTaskCount: Int = 0,
     label: String? = null,
     isSelected: Boolean = false,
     swaySeed: Long = 0L,
     enableBreezeSway: Boolean = true,
     onClick: (() -> Unit)? = null,
-    modifier: Modifier = Modifier,
 ) {
     val primary = parseHexColor(primaryColorHex, Color(0xFF4CAF50))
     val accent = parseHexColor(accentColorHex, Color(0xFF81C784))

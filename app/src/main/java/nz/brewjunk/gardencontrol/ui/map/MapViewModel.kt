@@ -45,7 +45,6 @@ import nz.brewjunk.gardencontrol.domain.NormalizedMapPoint
 import nz.brewjunk.gardencontrol.domain.PixelCropRect
 import nz.brewjunk.gardencontrol.domain.TaskScheduleCalculator
 import java.time.LocalDate
-import java.time.ZoneId
 
 val HemisphereOptions = listOf(
     "Southern Hemisphere",
@@ -1320,7 +1319,6 @@ class MapViewModel(
         if (bitmap != null && !bitmap.isRecycled) {
             bitmap.recycle()
         }
-        super.onCleared()
     }
 
     fun dismissMapGenerationError() {
@@ -1334,13 +1332,6 @@ class MapViewModel(
     fun dismissErrorMessage() {
         transientState.update { it.copy(errorMessage = null) }
     }
-
-    private fun endOfTodayEpochMillis(): Long =
-        LocalDate.now()
-            .plusDays(1)
-            .atStartOfDay(ZoneId.systemDefault())
-            .toInstant()
-            .toEpochMilli() - 1L
 
     companion object {
         fun factory(container: AppContainer): ViewModelProvider.Factory =

@@ -121,8 +121,8 @@ private fun createPlantTempPhotoUri(context: Context): Pair<Uri, File> {
 @Composable
 fun MapScreen(
     appContainer: AppContainer,
-    onAddPlantClick: (Long) -> Unit = {},
     modifier: Modifier = Modifier,
+    onAddPlantClick: (Long) -> Unit = {},
 ) {
     val viewModel: MapViewModel = viewModel(factory = MapViewModel.factory(appContainer))
     val uiState by viewModel.uiState.collectAsState()
@@ -344,6 +344,7 @@ internal fun MapScreenContent(
     onTogglePeekSatellite: () -> Unit,
     onSelectPlant: (Long?) -> Unit,
     onAddPlantClick: () -> Unit,
+    modifier: Modifier = Modifier,
     onAddProgressPhotoClick: () -> Unit = {},
     onRecheckHealthClick: () -> Unit = {},
     onDismissHealthRecheckError: () -> Unit = {},
@@ -370,7 +371,6 @@ internal fun MapScreenContent(
     onDismissPropertyEditor: () -> Unit,
     onCancelDeleteProperty: () -> Unit,
     onConfirmDeleteProperty: () -> Unit,
-    modifier: Modifier = Modifier,
     previewMapBackground: (@Composable () -> Unit)? = null,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }

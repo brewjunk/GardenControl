@@ -33,7 +33,6 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.HealthAndSafety
 import androidx.compose.material.icons.outlined.OpenWith
-import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.ShoppingBag
 import androidx.compose.material.icons.rounded.AddAPhoto
 import androidx.compose.material.icons.rounded.Agriculture
@@ -44,7 +43,6 @@ import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.MedicalServices
 import androidx.compose.material.icons.rounded.Restaurant
-import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Terrain
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material.icons.rounded.WbSunny
@@ -111,8 +109,8 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val ShortDateFormatter = DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())
-private val LogDateFormatter = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault())
+private const val SHORT_DATE_PATTERN = "d MMM"
+private const val LOG_DATE_PATTERN = "d MMM yyyy"
 private val MonthShortLabels = listOf(
     "Jan", "Feb", "Mar", "Apr", "May", "Jun",
     "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
@@ -685,7 +683,7 @@ private fun PlantPhotoGalleryHeader(
                     modifier = Modifier.fillMaxSize(),
                 )
                 val captionText = photo.caption?.takeIf { it.isNotBlank() }
-                    ?: formatEpochDate(photo.takenAt, ShortDateFormatter)
+                    ?: formatEpochDate(photo.takenAt, SHORT_DATE_PATTERN)
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
@@ -906,13 +904,17 @@ private fun PlantTaskRowCard(
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
+                    val locale = LocalConfiguration.current.locales[0]
+                    val shortDateFormatter = remember(locale) {
+                        DateTimeFormatter.ofPattern(SHORT_DATE_PATTERN, locale)
+                    }
                     Text(
                         text = buildString {
                             append(
                                 when {
-                                    isOverdue -> "Overdue · ${dueDate.format(ShortDateFormatter)}"
+                                    isOverdue -> "Overdue · ${dueDate.format(shortDateFormatter)}"
                                     isDueToday -> "Due today"
-                                    else -> "Due ${dueDate.format(ShortDateFormatter)}"
+                                    else -> "Due ${dueDate.format(shortDateFormatter)}"
                                 },
                             )
                             append(" · ")
@@ -1077,7 +1079,7 @@ private fun CareLogRowCard(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = formatEpochDate(log.loggedAt, LogDateFormatter),
+                        text = formatEpochDate(log.loggedAt, LOG_DATE_PATTERN),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1225,11 +1227,11 @@ private fun formatRecurrenceLabel(task: CareTaskEntity): String =
         }
     }
 
-private fun formatEpochDate(epochMillis: Long, formatter: DateTimeFormatter): String =
+private fun formatEpochDate(epochMillis: Long, pattern: String): String =
     Instant.ofEpochMilli(epochMillis)
         .atZone(ZoneId.systemDefault())
         .toLocalDate()
-        .format(formatter)
+        .format(DateTimeFormatter.ofPattern(pattern, Locale.getDefault()))
 
 private val PreviewShedItems = listOf(
     ShedItemEntity(

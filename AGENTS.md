@@ -2,6 +2,8 @@
 
 Personal, local-first Android garden manager (multi-property, NZ / Southern Hemisphere aware, budget-first shed inventory, "Cozy Botanical Field Journal" UI).
 
+
+
 ## Context & Discovery Rules
 - Read `CODEBASE_MAP.md` first (when present) before browsing source folders.
 - Read only the active section of `SPEC.md` and the active phase in `TASKS.md`. Do **not** scan unrelated screens or completed phases unless a compiler error points directly to them.
@@ -52,3 +54,6 @@ Personal, local-first Android garden manager (multi-property, NZ / Southern Hemi
 ## Architect / Builder Relay
 - `for-human/NEXT_TASK.md` is the Architect → Builder handoff brief (strictly follow its `Read ONLY` allowlist).
 - `for-human/LAST_RESULT.md` is the Builder → Architect status receipt (≤ 12 lines).
+
+## Design stlye
+- Follow `~/.gemini/MY_STYLE.md`

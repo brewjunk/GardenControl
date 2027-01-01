@@ -40,7 +40,6 @@ import nz.brewjunk.gardencontrol.ui.theme.GardenControlTheme
 import java.time.LocalDate
 import java.time.Month
 import java.time.format.TextStyle
-import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable

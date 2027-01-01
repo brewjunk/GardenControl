@@ -699,7 +699,6 @@ class AddPlantViewModel(
     }
 
     override fun onCleared() {
-        super.onCleared()
         analyzeJob?.cancel()
         if (!savedSuccessfully) {
             imageStore.deleteFile(_uiState.value.photoPath)

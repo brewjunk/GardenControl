@@ -21,6 +21,9 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.get
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
@@ -159,11 +162,11 @@ class AerialTileFetcher(
             val trimmed = stored.trim()
             if (isValidLinzApiKey(trimmed)) {
                 encryptLinzKey(trimmed)?.let { encrypted ->
-                    prefs.edit().putString(KEY_LINZ_API, encrypted).apply()
+                    prefs.edit { putString(KEY_LINZ_API, encrypted) }
                 }
                 trimmed
             } else {
-                prefs.edit().remove(KEY_LINZ_API).apply()
+                prefs.edit { remove(KEY_LINZ_API) }
                 ""
             }
         }
@@ -172,12 +175,12 @@ class AerialTileFetcher(
     fun saveLinzApiKey(apiKey: String) {
         val trimmed = apiKey.trim()
         if (trimmed.isEmpty()) {
-            prefs.edit().remove(KEY_LINZ_API).apply()
+            prefs.edit { remove(KEY_LINZ_API) }
             return
         }
         if (!isValidLinzApiKey(trimmed)) return
         val encrypted = encryptLinzKey(trimmed) ?: return
-        prefs.edit().putString(KEY_LINZ_API, encrypted).apply()
+        prefs.edit { putString(KEY_LINZ_API, encrypted) }
     }
 
     private fun getOrCreateAesKey(): SecretKey {
@@ -574,10 +577,9 @@ class AerialTileFetcher(
                     )
                 }
 
-                val stitched = Bitmap.createBitmap(
+                val stitched = createBitmap(
                     plan.bitmapSizePx,
                     plan.bitmapSizePx,
-                    Bitmap.Config.ARGB_8888,
                 )
                 val canvas = Canvas(stitched)
                 val paint = Paint(Paint.FILTER_BITMAP_FLAG)
@@ -725,7 +727,7 @@ class AerialTileFetcher(
         val grid = 8
         val stepX = (bitmap.width / grid).coerceAtLeast(1)
         val stepY = (bitmap.height / grid).coerceAtLeast(1)
-        val referencePixel = bitmap.getPixel(stepX / 2, stepY / 2)
+        val referencePixel = bitmap[stepX / 2, stepY / 2]
         val refA = Color.alpha(referencePixel)
         val refR = Color.red(referencePixel)
         val refG = Color.green(referencePixel)
@@ -739,7 +741,7 @@ class AerialTileFetcher(
             val y = (gy * stepY + stepY / 2).coerceAtMost(bitmap.height - 1)
             for (gx in 0 until grid) {
                 val x = (gx * stepX + stepX / 2).coerceAtMost(bitmap.width - 1)
-                val pixel = bitmap.getPixel(x, y)
+                val pixel = bitmap[x, y]
                 val a = Color.alpha(pixel)
                 totalSamples++
                 if (a < 16) {

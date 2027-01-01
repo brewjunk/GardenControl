@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.ColorSpace
 import android.graphics.ImageDecoder
 import android.net.Uri
+import androidx.core.graphics.scale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import nz.brewjunk.gardencontrol.data.ai.AiConfig
@@ -217,7 +218,7 @@ class LocalImageStore(private val context: Context) {
         val scale = safeMax.toFloat() / longestEdge.toFloat()
         val targetWidth = (source.width * scale).roundToInt().coerceAtLeast(1)
         val targetHeight = (source.height * scale).roundToInt().coerceAtLeast(1)
-        return Bitmap.createScaledBitmap(source, targetWidth, targetHeight, true)
+        return source.scale(targetWidth, targetHeight)
     }
 
     private fun isInsideAppFilesDir(file: File): Boolean =
