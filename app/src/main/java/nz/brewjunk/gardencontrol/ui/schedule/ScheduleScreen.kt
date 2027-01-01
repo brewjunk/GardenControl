@@ -53,6 +53,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -438,7 +439,7 @@ private fun ScheduleTaskCard(
         daysDelta == 0L -> "Due today"
         daysDelta == 1L -> "Tomorrow"
         daysDelta in 2..7 -> "In ${daysDelta}d"
-        else -> dueDate.format(DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()))
+        else -> dueDate.format(DateTimeFormatter.ofPattern("d MMM", LocalConfiguration.current.locales[0]))
     }
     val plantLabel = item.plantNickname?.takeIf { it.isNotBlank() }?.let { nick ->
         "${item.plantCommonName} ($nick)"

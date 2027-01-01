@@ -55,6 +55,6 @@ Always align seasonal advice with the provided hemisphere, climate zone, and cur
         if (looksOffline) {
             return "You appear to be offline. Local maps, plants, shed, and tasks still work—try the AI step again when connected."
         }
-        return raw.takeIf { it.isNotBlank() } ?: fallback
+        return fallback
     }
 }

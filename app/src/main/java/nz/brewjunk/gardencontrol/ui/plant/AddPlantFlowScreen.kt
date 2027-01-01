@@ -161,6 +161,7 @@ fun AddPlantFlowScreen(
     val context = LocalContext.current
 
     var pendingCameraUriString by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingCameraFilePath by rememberSaveable { mutableStateOf<String?>(null) }
 
     val galleryLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
@@ -174,9 +175,13 @@ fun AddPlantFlowScreen(
         contract = ActivityResultContracts.TakePicture(),
     ) { captured ->
         val uri = pendingCameraUriString?.toUri()
+        val tempPath = pendingCameraFilePath
         pendingCameraUriString = null
+        pendingCameraFilePath = null
         if (captured && uri != null) {
-            viewModel.onPhotoSelected(uri)
+            viewModel.onPhotoSelected(uri, tempCacheFilePath = tempPath)
+        } else if (tempPath != null) {
+            File(tempPath).delete()
         }
     }
 
@@ -200,8 +205,9 @@ fun AddPlantFlowScreen(
         },
         onCloseClick = onClose,
         onTakePhotoClick = {
-            val uri = createTempPlantCameraUri(context)
+            val (uri, file) = createTempPlantCameraUri(context)
             pendingCameraUriString = uri.toString()
+            pendingCameraFilePath = file.absolutePath
             cameraLauncher.launch(uri)
         },
         onPickPhotoClick = {
@@ -1725,14 +1731,15 @@ internal fun formatRecurrenceSummary(
     RecurrenceType.ONE_OFF -> "One-off"
 }
 
-private fun createTempPlantCameraUri(context: Context): Uri {
+private fun createTempPlantCameraUri(context: Context): Pair<Uri, File> {
     val cameraDir = File(context.cacheDir, "camera").apply { mkdirs() }
     val photoFile = File(cameraDir, "plant_capture_${UUID.randomUUID()}.jpg")
-    return FileProvider.getUriForFile(
+    val uri = FileProvider.getUriForFile(
         context,
         "${context.packageName}.fileprovider",
         photoFile,
     )
+    return uri to photoFile
 }
 
 private val PreviewProperty = PropertyEntity(

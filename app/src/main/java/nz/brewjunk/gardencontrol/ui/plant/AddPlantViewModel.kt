@@ -69,7 +69,10 @@ data class EditableCareTask(
         zoneId: ZoneId = ZoneId.systemDefault(),
     ): CareTaskEntity {
         val safeInterval = if (recurrenceType == RecurrenceType.INTERVAL_DAYS) {
-            (intervalDays ?: 14).coerceAtLeast(1)
+            (intervalDays ?: 14).coerceIn(
+                TaskScheduleCalculator.MIN_INTERVAL_DAYS,
+                TaskScheduleCalculator.MAX_INTERVAL_DAYS,
+            )
         } else {
             null
         }
@@ -246,20 +249,19 @@ class AddPlantViewModel(
         }
     }
 
-    fun onPhotoSelected(uri: Uri) {
+    fun onPhotoSelected(uri: Uri, tempCacheFilePath: String? = null) {
         if (_uiState.value.isSavingPhoto) return
         val previousPhotoPath = _uiState.value.photoPath
         _uiState.update { it.copy(isSavingPhoto = true, errorMessage = null) }
 
         viewModelScope.launch {
-            runCatching {
-                imageStore.saveFromUri(
+            try {
+                val saved = imageStore.saveFromUri(
                     uri = uri,
                     bucket = ImageBucket.PLANTS,
                     prefix = "plant_${propertyId}",
                     maxDimensionPx = AiConfig.MAX_PHOTO_DIMENSION_PX,
                 )
-            }.onSuccess { saved ->
                 if (!previousPhotoPath.isNullOrBlank() && previousPhotoPath != saved.absolutePath) {
                     imageStore.deleteFile(previousPhotoPath)
                 }
@@ -270,13 +272,17 @@ class AddPlantViewModel(
                         analysisError = null,
                     )
                 }
-            }.onFailure { error ->
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (error: Exception) {
                 _uiState.update {
                     it.copy(
                         isSavingPhoto = false,
                         errorMessage = error.message ?: "Unable to load selected photo.",
                     )
                 }
+            } finally {
+                imageStore.deleteTempCameraFile(tempCacheFilePath)
             }
         }
     }

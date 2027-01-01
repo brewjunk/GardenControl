@@ -38,6 +38,8 @@ import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -78,6 +80,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntSize
@@ -170,6 +175,7 @@ internal fun AerialFinderSheetContent(
 ) {
     val botanical = LocalBotanicalColors.current
     var linzDraftKey by remember(state.linzApiKey) { mutableStateOf(state.linzApiKey) }
+    var showLinzKeyText by remember(state.showLinzKeyEditor) { mutableStateOf(false) }
     var viewportSize by remember { mutableStateOf(IntSize.Zero) }
     var framingTransform by remember(state.stitchedImage) {
         mutableStateOf(MapViewportTransform(scale = 1.6f, panX = 0f, panY = 0f))
@@ -221,6 +227,11 @@ internal fun AerialFinderSheetContent(
         Text(
             text = "Search an address or use GPS for $propertyName, frame your garden boundaries, then generate a 1:1 cartoon map.",
             style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = "Address searches use Android Geocoder or OpenStreetMap Nominatim. For offline privacy, import a screenshot from Gallery.",
+            style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
@@ -343,6 +354,31 @@ internal fun AerialFinderSheetContent(
                         onValueChange = { linzDraftKey = it },
                         placeholder = { Text("Paste your LINZ API key") },
                         singleLine = true,
+                        visualTransformation = if (showLinzKeyText) {
+                            VisualTransformation.None
+                        } else {
+                            PasswordVisualTransformation()
+                        },
+                        keyboardOptions = KeyboardOptions(
+                            autoCorrectEnabled = false,
+                            keyboardType = KeyboardType.Password,
+                        ),
+                        trailingIcon = {
+                            IconButton(onClick = { showLinzKeyText = !showLinzKeyText }) {
+                                Icon(
+                                    imageVector = if (showLinzKeyText) {
+                                        Icons.Rounded.VisibilityOff
+                                    } else {
+                                        Icons.Rounded.Visibility
+                                    },
+                                    contentDescription = if (showLinzKeyText) {
+                                        "Hide LINZ API key"
+                                    } else {
+                                        "Show LINZ API key"
+                                    },
+                                )
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Row(

@@ -63,10 +63,10 @@ class PlantAiServiceTest {
         assertTrue(prompt.contains("Temperate Oceanic — Christchurch, NZ"))
         assertTrue(prompt.contains("July (month 7, Winter)"))
         assertTrue(prompt.contains("MOW, WATER"))
-        assertTrue(prompt.contains("\"Nitrophoska Extra\""))
+        assertTrue(prompt.contains("\"<user_data>Nitrophoska Extra</user_data>\""))
         assertTrue(prompt.contains("NPK 12-5-14 + Trace"))
         assertTrue(prompt.contains("status=IN_STOCK"))
-        assertTrue(prompt.contains("\"Copper Oxychloride\""))
+        assertTrue(prompt.contains("\"<user_data>Copper Oxychloride</user_data>\""))
         assertTrue(prompt.contains("500g/kg copper oxychloride"))
         assertTrue(prompt.contains("status=LOW"))
         assertFalse(prompt.contains("Pea Straw Mulch"))
@@ -284,8 +284,8 @@ class PlantAiServiceTest {
         assertTrue(prompt.contains("Southern Hemisphere"))
         assertTrue(prompt.contains("Temperate Oceanic — Christchurch, NZ"))
         assertTrue(prompt.contains("January (month 1, Summer)"))
-        assertTrue(prompt.contains("\"Nitrophoska Extra\""))
-        assertTrue(prompt.contains("\"Copper Oxychloride\""))
+        assertTrue(prompt.contains("\"<user_data>Nitrophoska Extra</user_data>\""))
+        assertTrue(prompt.contains("\"<user_data>Copper Oxychloride</user_data>\""))
         assertFalse(prompt.contains("Pea Straw Mulch"))
     }
 

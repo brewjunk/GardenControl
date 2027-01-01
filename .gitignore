@@ -15,3 +15,13 @@
 local.properties
 
 app/google-services.json
+/.handoff.md
+/resources/
+
+*.jks
+*.keystore
+*.p12
+keystore.properties
+
+/for-human/
+

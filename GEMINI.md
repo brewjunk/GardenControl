@@ -1,0 +1,1 @@
+Read and follow all project rules, discovery constraints, and verification commands in `AGENTS.md`.

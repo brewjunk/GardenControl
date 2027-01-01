@@ -1,5 +1,6 @@
 package nz.brewjunk.gardencontrol.data.local
 
+import android.content.ContentResolver
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.ColorSpace
@@ -8,6 +9,7 @@ import android.net.Uri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import nz.brewjunk.gardencontrol.data.ai.AiConfig
+import nz.brewjunk.gardencontrol.domain.SecurityUtils
 import java.io.File
 import java.io.FileOutputStream
 import java.util.UUID
@@ -47,6 +49,9 @@ class LocalImageStore(private val context: Context) {
         maxDimensionPx: Int = bucket.maxDimensionPx,
         jpegQuality: Int = AiConfig.PHOTO_JPEG_QUALITY,
     ): SavedImage = withContext(Dispatchers.IO) {
+        require(uri.scheme == ContentResolver.SCHEME_CONTENT) {
+            "Unsupported image URI scheme."
+        }
         val source = ImageDecoder.createSource(context.contentResolver, uri)
         val decoded = decodeSourceToSoftwareArgb8888(source, maxDimensionPx)
         try {
@@ -71,7 +76,7 @@ class LocalImageStore(private val context: Context) {
         maxDimensionPx: Int = AiConfig.MAX_PHOTO_DIMENSION_PX,
     ): Bitmap? = withContext(Dispatchers.IO) {
         val file = File(absolutePath)
-        if (!file.exists()) return@withContext null
+        if (!isInsideAppFilesDir(file) || !file.exists()) return@withContext null
         val source = ImageDecoder.createSource(file)
         runCatching {
             decodeSourceToSoftwareArgb8888(source, maxDimensionPx)
@@ -92,6 +97,40 @@ class LocalImageStore(private val context: Context) {
         paths.forEach { deleteFile(it) }
     }
 
+    /**
+     * Deletes a single temporary camera capture file, strictly confined to `cacheDir/camera/`.
+     */
+    fun deleteTempCameraFile(absolutePath: String?): Boolean {
+        if (absolutePath.isNullOrBlank()) return false
+        val cameraDir = File(context.cacheDir, CAMERA_CACHE_DIR)
+        val target = File(absolutePath)
+        return runCatching {
+            if (target.exists() && target.canonicalPath.startsWith(cameraDir.canonicalPath + File.separator)) {
+                target.delete()
+            } else {
+                false
+            }
+        }.getOrDefault(false)
+    }
+
+    /**
+     * Sweeps stale temporary camera capture files from `cacheDir/camera/` (older than [maxAgeMillis]).
+     */
+    fun sweepStaleCameraCache(maxAgeMillis: Long = DEFAULT_TEMP_CAMERA_MAX_AGE_MS): Int {
+        val cameraDir = File(context.cacheDir, CAMERA_CACHE_DIR)
+        if (!cameraDir.exists() || !cameraDir.isDirectory) return 0
+        val cutoff = System.currentTimeMillis() - maxAgeMillis.coerceAtLeast(0L)
+        var deleted = 0
+        runCatching {
+            cameraDir.listFiles()?.forEach { file ->
+                if (file.isFile && file.lastModified() <= cutoff && file.delete()) {
+                    deleted++
+                }
+            }
+        }
+        return deleted
+    }
+
     private fun decodeSourceToSoftwareArgb8888(
         source: ImageDecoder.Source,
         maxDimensionPx: Int,
@@ -103,8 +142,18 @@ class LocalImageStore(private val context: Context) {
             decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
             val srcWidth = info.size.width
             val srcHeight = info.size.height
+            if (!SecurityUtils.isValidImageDimensions(
+                    width = srcWidth,
+                    height = srcHeight,
+                    maxWidth = Int.MAX_VALUE,
+                    maxHeight = Int.MAX_VALUE,
+                    maxPixels = SecurityUtils.MAX_SOURCE_IMAGE_PIXELS,
+                )
+            ) {
+                throw IllegalArgumentException("Image dimensions exceed safe decoding limits.")
+            }
             val longestEdge = max(srcWidth, srcHeight)
-            if (longestEdge > safeMax && srcWidth > 0 && srcHeight > 0) {
+            if (longestEdge > safeMax) {
                 val scale = safeMax.toFloat() / longestEdge.toFloat()
                 val targetWidth = (srcWidth * scale).roundToInt().coerceAtLeast(1)
                 val targetHeight = (srcHeight * scale).roundToInt().coerceAtLeast(1)
@@ -124,7 +173,7 @@ class LocalImageStore(private val context: Context) {
         val softwareSource = ensureSoftwareArgb8888(source, recycleOriginalIfCopied = false)
         val scaled = downscaleIfNeeded(softwareSource, maxDimensionPx)
         val dir = File(appFilesDir, bucket.folderName).apply { mkdirs() }
-        val safePrefix = prefix.replace(Regex("[^a-zA-Z0-9_-]"), "_")
+        val safePrefix = SecurityUtils.sanitizeFilePrefix(prefix, bucket.folderName)
         val file = File(dir, "${safePrefix}_${UUID.randomUUID()}.jpg")
         try {
             FileOutputStream(file).use { out ->
@@ -175,4 +224,9 @@ class LocalImageStore(private val context: Context) {
         runCatching {
             file.canonicalPath.startsWith(appFilesDir.canonicalPath + File.separator)
         }.getOrDefault(false)
+
+    companion object {
+        const val CAMERA_CACHE_DIR = "camera"
+        private const val DEFAULT_TEMP_CAMERA_MAX_AGE_MS = 60L * 60L * 1000L // 1 hour
+    }
 }

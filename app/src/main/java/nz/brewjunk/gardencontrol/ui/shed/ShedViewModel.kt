@@ -220,7 +220,7 @@ class ShedViewModel(
         errorMessage.value = null
     }
 
-    fun scanLabelFromUri(uri: Uri) {
+    fun scanLabelFromUri(uri: Uri, tempCacheFilePath: String? = null) {
         scanJob?.cancel()
         val previous = editorState.value
         val baseEditor = previous ?: ShedItemEditorState(
@@ -235,7 +235,11 @@ class ShedViewModel(
         scanJob = viewModelScope.launch {
             var newPhotoPath: String? = null
             try {
-                val saved = imageStore.saveFromUri(uri, ImageBucket.SHED, prefix = "shed_label")
+                val saved = try {
+                    imageStore.saveFromUri(uri, ImageBucket.SHED, prefix = "shed_label")
+                } finally {
+                    imageStore.deleteTempCameraFile(tempCacheFilePath)
+                }
                 newPhotoPath = saved.absolutePath
 
                 val replacedUnsaved = baseEditor.photoPath

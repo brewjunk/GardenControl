@@ -78,6 +78,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -753,7 +754,7 @@ private fun SectionHeading(
 @Composable
 private fun HealthStatusPill(status: String) {
     val botanical = LocalBotanicalColors.current
-    val lower = status.lowercase(Locale.getDefault())
+    val lower = status.lowercase(LocalConfiguration.current.locales[0])
     val pillColor = when {
         "healthy" in lower || "thriving" in lower || "vigorous" in lower ->
             MaterialTheme.colorScheme.primary

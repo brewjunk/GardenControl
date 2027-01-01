@@ -8,7 +8,9 @@ import com.google.firebase.ai.type.content
 import com.google.firebase.ai.type.generationConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import nz.brewjunk.gardencontrol.data.model.CanopySize
 import nz.brewjunk.gardencontrol.data.model.HandledBy
 import nz.brewjunk.gardencontrol.data.model.PlantArchetype
@@ -111,9 +113,10 @@ class PlantAiService(
                 responseMimeType = "application/json"
                 this.responseSchema = responseSchema
                 temperature = 0.2f
+                maxOutputTokens = MAX_OUTPUT_TOKENS
             },
             systemInstruction = content {
-                text(AiConfig.BUDGET_FIRST_SYSTEM_RULE)
+                text("${AiConfig.BUDGET_FIRST_SYSTEM_RULE}\n\n$UNTRUSTED_USER_DATA_RULE")
             },
         )
     }
@@ -161,9 +164,10 @@ class PlantAiService(
                 responseMimeType = "application/json"
                 this.responseSchema = responseSchema
                 temperature = 0.2f
+                maxOutputTokens = MAX_OUTPUT_TOKENS
             },
             systemInstruction = content {
-                text(AiConfig.BUDGET_FIRST_SYSTEM_RULE)
+                text("${AiConfig.BUDGET_FIRST_SYSTEM_RULE}\n\n$UNTRUSTED_USER_DATA_RULE")
             },
         )
     }
@@ -178,7 +182,9 @@ class PlantAiService(
                 image(bitmap)
                 text(promptText)
             }
-            val response = model.generateContent(prompt)
+            val response = withTimeout(AI_TEXT_TIMEOUT_MS) {
+                model.generateContent(prompt)
+            }
             val text = response.text?.trim().orEmpty()
             if (text.isEmpty()) {
                 Result.failure(IllegalStateException("Empty response from plant identification model."))
@@ -190,6 +196,13 @@ class PlantAiService(
                     propertyType = context.propertyType,
                 )
             }
+        } catch (timeout: TimeoutCancellationException) {
+            Result.failure(
+                IllegalStateException(
+                    "Plant analysis timed out. Check your connection and try again, or enter details manually.",
+                    timeout,
+                ),
+            )
         } catch (ce: CancellationException) {
             throw ce
         } catch (stopped: ResponseStoppedException) {
@@ -225,7 +238,9 @@ class PlantAiService(
                 image(bitmap)
                 text(promptText)
             }
-            val response = healthRecheckModel.generateContent(prompt)
+            val response = withTimeout(AI_TEXT_TIMEOUT_MS) {
+                healthRecheckModel.generateContent(prompt)
+            }
             val text = response.text?.trim().orEmpty()
             if (text.isEmpty()) {
                 Result.failure(IllegalStateException("Empty response from plant health model."))
@@ -235,6 +250,13 @@ class PlantAiService(
                     availableShedItems = context.availableShedItems,
                 )
             }
+        } catch (timeout: TimeoutCancellationException) {
+            Result.failure(
+                IllegalStateException(
+                    "Health re-check timed out. Your plant record is safe offline — try again when connected.",
+                    timeout,
+                ),
+            )
         } catch (ce: CancellationException) {
             throw ce
         } catch (stopped: ResponseStoppedException) {
@@ -258,5 +280,10 @@ class PlantAiService(
                 ),
             )
         }
+    }
+
+    companion object {
+        private const val MAX_OUTPUT_TOKENS = 2048
+        private const val AI_TEXT_TIMEOUT_MS = 45_000L
     }
 }

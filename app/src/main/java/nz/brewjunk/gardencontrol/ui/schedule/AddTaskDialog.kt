@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -209,7 +210,7 @@ fun AddTaskDialog(
                                 (1..12).forEach { monthNum ->
                                     val label = Month.of(monthNum).getDisplayName(
                                         TextStyle.SHORT,
-                                        Locale.getDefault(),
+                                        LocalConfiguration.current.locales[0],
                                     )
                                     val selected = monthNum in selectedMonths
                                     FilterChip(

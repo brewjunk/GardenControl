@@ -387,32 +387,40 @@ class MapViewModel(
         }
     }
 
-    fun addProgressPhoto(uri: Uri, caption: String? = null) {
-        val plant = uiState.value.selectedPlantDetail?.plant ?: return
+    fun addProgressPhoto(uri: Uri, caption: String? = null, tempCacheFilePath: String? = null) {
+        val plant = uiState.value.selectedPlantDetail?.plant ?: run {
+            imageStore.deleteTempCameraFile(tempCacheFilePath)
+            return
+        }
         val isFirstPhoto = uiState.value.selectedPlantDetail?.photos.isNullOrEmpty()
         transientState.update { it.copy(isAddingPlantPhoto = true) }
         viewModelScope.launch {
-            runCatching {
-                val saved = imageStore.saveFromUri(
-                    uri = uri,
-                    bucket = ImageBucket.PLANTS,
-                    prefix = "plant_${plant.id}",
-                    maxDimensionPx = AiConfig.MAX_PHOTO_DIMENSION_PX,
-                )
+            try {
+                val saved = try {
+                    imageStore.saveFromUri(
+                        uri = uri,
+                        bucket = ImageBucket.PLANTS,
+                        prefix = "plant_${plant.id}",
+                        maxDimensionPx = AiConfig.MAX_PHOTO_DIMENSION_PX,
+                    )
+                } finally {
+                    imageStore.deleteTempCameraFile(tempCacheFilePath)
+                }
                 plantRepository.addPlantPhoto(
                     plantId = plant.id,
                     filePath = saved.absolutePath,
                     isPrimary = isFirstPhoto,
                     caption = caption?.trim()?.takeIf { it.isNotEmpty() },
                 )
-            }.onSuccess {
                 transientState.update {
                     it.copy(
                         isAddingPlantPhoto = false,
                         statusMessage = "Progress photo added.",
                     )
                 }
-            }.onFailure { error ->
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (error: Exception) {
                 transientState.update {
                     it.copy(
                         isAddingPlantPhoto = false,
@@ -435,9 +443,15 @@ class MapViewModel(
         }
     }
 
-    fun recheckPlantHealth(uri: Uri) {
-        val detail = uiState.value.selectedPlantDetail ?: return
-        val property = uiState.value.activeProperty ?: return
+    fun recheckPlantHealth(uri: Uri, tempCacheFilePath: String? = null) {
+        val detail = uiState.value.selectedPlantDetail ?: run {
+            imageStore.deleteTempCameraFile(tempCacheFilePath)
+            return
+        }
+        val property = uiState.value.activeProperty ?: run {
+            imageStore.deleteTempCameraFile(tempCacheFilePath)
+            return
+        }
         val plant = detail.plant
         val isFirstPhoto = detail.photos.isEmpty()
 
@@ -451,12 +465,16 @@ class MapViewModel(
 
         healthRecheckJob = viewModelScope.launch {
             try {
-                val saved = imageStore.saveFromUri(
-                    uri = uri,
-                    bucket = ImageBucket.PLANTS,
-                    prefix = "health_${plant.id}",
-                    maxDimensionPx = AiConfig.MAX_PHOTO_DIMENSION_PX,
-                )
+                val saved = try {
+                    imageStore.saveFromUri(
+                        uri = uri,
+                        bucket = ImageBucket.PLANTS,
+                        prefix = "health_${plant.id}",
+                        maxDimensionPx = AiConfig.MAX_PHOTO_DIMENSION_PX,
+                    )
+                } finally {
+                    imageStore.deleteTempCameraFile(tempCacheFilePath)
+                }
                 val bitmap = imageStore.loadBitmap(
                     absolutePath = saved.absolutePath,
                     maxDimensionPx = AiConfig.MAX_PHOTO_DIMENSION_PX,

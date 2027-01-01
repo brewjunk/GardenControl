@@ -71,7 +71,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.core.net.toUri
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -101,17 +103,19 @@ import nz.brewjunk.gardencontrol.ui.components.JournalCard
 import nz.brewjunk.gardencontrol.ui.theme.GardenControlTheme
 import nz.brewjunk.gardencontrol.ui.theme.LocalBotanicalColors
 import java.time.LocalDate
+import java.util.UUID
 
 private enum class PlantPhotoCaptureMode { PROGRESS_PHOTO, HEALTH_RECHECK }
 
-private fun createPlantTempPhotoUri(context: Context): Uri {
+private fun createPlantTempPhotoUri(context: Context): Pair<Uri, File> {
     val dir = File(context.cacheDir, "camera").apply { mkdirs() }
-    val file = File(dir, "plant_${System.currentTimeMillis()}.jpg")
-    return FileProvider.getUriForFile(
+    val file = File(dir, "plant_${UUID.randomUUID()}.jpg")
+    val uri = FileProvider.getUriForFile(
         context,
         "${context.packageName}.fileprovider",
         file,
     )
+    return uri to file
 }
 
 @Composable
@@ -126,7 +130,8 @@ fun MapScreen(
 
     var pendingPhotoChooserMode by remember { mutableStateOf<PlantPhotoCaptureMode?>(null) }
     var activePhotoCaptureMode by remember { mutableStateOf(PlantPhotoCaptureMode.PROGRESS_PHOTO) }
-    var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingCameraUriString by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingCameraFilePath by rememberSaveable { mutableStateOf<String?>(null) }
 
     val plantGalleryLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
@@ -142,13 +147,19 @@ fun MapScreen(
     val plantCameraLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture(),
     ) { success ->
-        val capturedUri = pendingCameraUri
-        pendingCameraUri = null
+        val capturedUri = pendingCameraUriString?.toUri()
+        val tempPath = pendingCameraFilePath
+        pendingCameraUriString = null
+        pendingCameraFilePath = null
         if (success && capturedUri != null) {
             when (activePhotoCaptureMode) {
-                PlantPhotoCaptureMode.PROGRESS_PHOTO -> viewModel.addProgressPhoto(capturedUri)
-                PlantPhotoCaptureMode.HEALTH_RECHECK -> viewModel.recheckPlantHealth(capturedUri)
+                PlantPhotoCaptureMode.PROGRESS_PHOTO ->
+                    viewModel.addProgressPhoto(capturedUri, tempCacheFilePath = tempPath)
+                PlantPhotoCaptureMode.HEALTH_RECHECK ->
+                    viewModel.recheckPlantHealth(capturedUri, tempCacheFilePath = tempPath)
             }
+        } else if (tempPath != null) {
+            File(tempPath).delete()
         }
     }
 
@@ -274,8 +285,9 @@ fun MapScreen(
                     onClick = {
                         pendingPhotoChooserMode = null
                         activePhotoCaptureMode = mode
-                        val uri = createPlantTempPhotoUri(context)
-                        pendingCameraUri = uri
+                        val (uri, file) = createPlantTempPhotoUri(context)
+                        pendingCameraUriString = uri.toString()
+                        pendingCameraFilePath = file.absolutePath
                         plantCameraLauncher.launch(uri)
                     },
                 ) {

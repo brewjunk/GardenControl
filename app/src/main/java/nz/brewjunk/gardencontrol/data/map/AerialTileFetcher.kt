@@ -5,9 +5,10 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorSpace
+import android.graphics.ImageDecoder
 import android.graphics.Paint
 import android.graphics.Rect
 import android.location.Address
@@ -16,27 +17,48 @@ import android.location.Location
 import android.location.LocationManager
 import android.os.Build
 import android.os.CancellationSignal
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import nz.brewjunk.gardencontrol.domain.AerialTileProvider
 import nz.brewjunk.gardencontrol.domain.PixelCropRect
+import nz.brewjunk.gardencontrol.domain.SecurityUtils
 import nz.brewjunk.gardencontrol.domain.TileGridCell
 import nz.brewjunk.gardencontrol.domain.TileMath
-import java.io.ByteArrayOutputStream
 import java.io.IOException
-import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
 import java.net.URL
 import java.net.URLEncoder
+import java.net.UnknownHostException
+import java.nio.ByteBuffer
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+import javax.net.ssl.HttpsURLConnection
+import javax.net.ssl.SSLException
 import kotlin.coroutines.resume
 import kotlin.math.abs
 
@@ -71,6 +93,47 @@ private data class NominatimPlaceDto(
     @SerialName("lon") val lon: String = "",
 )
 
+internal const val MAX_ADDRESS_QUERY_CHARS = 200
+internal val LINZ_API_KEY_REGEX = Regex("^[A-Za-z0-9_-]{8,128}$")
+private val AddressWhitespaceRegex = Regex("\\s+")
+
+/**
+ * Pure Kotlin sanitizer for address search queries: strips control/BiDi characters, collapses
+ * whitespace, trims, and caps at [MAX_ADDRESS_QUERY_CHARS].
+ */
+internal fun sanitizeAddressQuery(query: String): String {
+    if (query.isEmpty()) return ""
+    val cleaned = buildString(query.length) {
+        for (ch in query) {
+            val code = ch.code
+            when {
+                ch == '\r' || ch == '\n' || ch == '\t' -> append(' ')
+                code in 0x00..0x1F || code in 0x7F..0x9F ||
+                    code in 0x200E..0x200F || code in 0x202A..0x202E || code in 0x2066..0x2069 -> Unit
+                else -> append(ch)
+            }
+        }
+    }
+    return AddressWhitespaceRegex.replace(cleaned, " ")
+        .trim()
+        .take(MAX_ADDRESS_QUERY_CHARS)
+}
+
+/**
+ * Pure Kotlin format check for optional LINZ Basemaps API keys.
+ */
+internal fun isValidLinzApiKey(apiKey: String): Boolean =
+    LINZ_API_KEY_REGEX.matches(apiKey.trim())
+
+/**
+ * Pure Kotlin coordinate validator rejecting NaN, Infinity, and out-of-range lat/lon values.
+ */
+internal fun isValidLatLon(latitude: Double, longitude: Double): Boolean =
+    latitude.isFinite() &&
+        longitude.isFinite() &&
+        latitude in -90.0..90.0 &&
+        longitude in -180.0..180.0
+
 /**
  * Lightweight satellite tile fetcher, geocoder, and GPS helper built exclusively on
  * [HttpURLConnection], Android [Geocoder] + Nominatim fallback, and Android [LocationManager].
@@ -83,12 +146,77 @@ class AerialTileFetcher(
         ignoreUnknownKeys = true
         isLenient = true
     }
+    private val tileSemaphore = Semaphore(MAX_CONCURRENT_TILE_DOWNLOADS)
+    private val nominatimMutex = Mutex()
+    private var lastNominatimRequestAtMs: Long = 0L
 
-    fun getLinzApiKey(): String = prefs.getString(KEY_LINZ_API, "").orEmpty()
+    fun getLinzApiKey(): String {
+        val stored = prefs.getString(KEY_LINZ_API, "").orEmpty()
+        if (stored.isBlank()) return ""
+        return if (stored.startsWith(ENCRYPTED_PREFIX)) {
+            decryptLinzKey(stored).orEmpty()
+        } else {
+            val trimmed = stored.trim()
+            if (isValidLinzApiKey(trimmed)) {
+                encryptLinzKey(trimmed)?.let { encrypted ->
+                    prefs.edit().putString(KEY_LINZ_API, encrypted).apply()
+                }
+                trimmed
+            } else {
+                prefs.edit().remove(KEY_LINZ_API).apply()
+                ""
+            }
+        }
+    }
 
     fun saveLinzApiKey(apiKey: String) {
-        prefs.edit().putString(KEY_LINZ_API, apiKey.trim()).apply()
+        val trimmed = apiKey.trim()
+        if (trimmed.isEmpty()) {
+            prefs.edit().remove(KEY_LINZ_API).apply()
+            return
+        }
+        if (!isValidLinzApiKey(trimmed)) return
+        val encrypted = encryptLinzKey(trimmed) ?: return
+        prefs.edit().putString(KEY_LINZ_API, encrypted).apply()
     }
+
+    private fun getOrCreateAesKey(): SecretKey {
+        val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+        val existing = keyStore.getKey(KEYSTORE_ALIAS, null) as? SecretKey
+        if (existing != null) return existing
+        val keyGenerator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
+        val spec = KeyGenParameterSpec.Builder(
+            KEYSTORE_ALIAS,
+            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+        )
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256)
+            .build()
+        keyGenerator.init(spec)
+        return keyGenerator.generateKey()
+    }
+
+    private fun encryptLinzKey(plaintext: String): String? = runCatching {
+        val cipher = Cipher.getInstance(AES_GCM_TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateAesKey())
+        val iv = cipher.iv
+        val ciphertext = cipher.doFinal(plaintext.toByteArray(Charsets.UTF_8))
+        val combined = ByteArray(iv.size + ciphertext.size)
+        System.arraycopy(iv, 0, combined, 0, iv.size)
+        System.arraycopy(ciphertext, 0, combined, iv.size, ciphertext.size)
+        ENCRYPTED_PREFIX + Base64.encodeToString(combined, Base64.NO_WRAP)
+    }.getOrNull()
+
+    private fun decryptLinzKey(encoded: String): String? = runCatching {
+        val payload = Base64.decode(encoded.removePrefix(ENCRYPTED_PREFIX), Base64.NO_WRAP)
+        if (payload.size <= GCM_IV_LENGTH_BYTES) return null
+        val iv = payload.copyOfRange(0, GCM_IV_LENGTH_BYTES)
+        val ciphertext = payload.copyOfRange(GCM_IV_LENGTH_BYTES, payload.size)
+        val cipher = Cipher.getInstance(AES_GCM_TRANSFORMATION)
+        cipher.init(Cipher.DECRYPT_MODE, getOrCreateAesKey(), GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv))
+        String(cipher.doFinal(ciphertext), Charsets.UTF_8)
+    }.getOrNull()
 
     /**
      * Fetches and stitches a crisp aerial imagery grid centered on `(latitude, longitude)`.
@@ -105,9 +233,15 @@ class AerialTileFetcher(
         linzApiKey: String? = getLinzApiKey(),
         gridSize: Int = TileMath.DEFAULT_GRID_SIZE,
     ): Result<StitchedAerialImage> = withContext(Dispatchers.IO) {
+        if (!isValidLatLon(latitude, longitude)) {
+            return@withContext Result.failure(
+                AerialFetchException("Invalid coordinates for satellite imagery."),
+            )
+        }
         try {
             val trimmedLinzKey = linzApiKey?.trim().orEmpty()
-            val useLinz = preferredProvider == AerialTileProvider.LINZ_NZ_AERIAL && trimmedLinzKey.isNotEmpty()
+            val useLinz = preferredProvider == AerialTileProvider.LINZ_NZ_AERIAL &&
+                isValidLinzApiKey(trimmedLinzKey)
 
             if (useLinz) {
                 val linzAttempt = fetchSingleGrid(
@@ -147,11 +281,17 @@ class AerialTileFetcher(
             )
         } catch (ce: CancellationException) {
             throw ce
+        } catch (e: IOException) {
+            Result.failure(
+                AerialFetchException(
+                    message = friendlyNetworkError(e, "downloading satellite imagery"),
+                    cause = e,
+                ),
+            )
         } catch (e: Exception) {
             Result.failure(
                 AerialFetchException(
-                    message = e.message?.takeIf { it.isNotBlank() }
-                        ?: "Unable to download satellite imagery. Check your internet connection.",
+                    message = "Unable to download satellite imagery. Check your internet connection.",
                     cause = e,
                 ),
             )
@@ -186,24 +326,39 @@ class AerialTileFetcher(
      * falls back to OpenStreetMap Nominatim with a custom User-Agent header.
      */
     suspend fun searchAddress(query: String): Result<List<GeoLocationResult>> = withContext(Dispatchers.IO) {
-        val trimmed = query.trim()
-        if (trimmed.isEmpty()) {
+        val sanitized = sanitizeAddressQuery(query)
+        if (sanitized.isEmpty()) {
             return@withContext Result.success(emptyList())
         }
         try {
-            val androidResults = runCatching { queryAndroidGeocoder(trimmed) }.getOrDefault(emptyList())
+            val androidResults = runCatching { queryAndroidGeocoder(sanitized) }.getOrDefault(emptyList())
             if (androidResults.isNotEmpty()) {
                 return@withContext Result.success(androidResults)
             }
-            val nominatimResults = queryNominatim(trimmed)
+            val nominatimResults = queryNominatim(sanitized)
             Result.success(nominatimResults)
         } catch (ce: CancellationException) {
             throw ce
+        } catch (e: AerialFetchException) {
+            Result.failure(
+                AerialFetchException(
+                    message = SecurityUtils.redactSensitiveUrlParams(e.message.orEmpty())
+                        .ifBlank { "Address search failed. Check your connection and try again." },
+                    httpCode = e.httpCode,
+                    cause = e,
+                ),
+            )
+        } catch (e: IOException) {
+            Result.failure(
+                AerialFetchException(
+                    message = friendlyNetworkError(e, "searching addresses"),
+                    cause = e,
+                ),
+            )
         } catch (e: Exception) {
             Result.failure(
                 AerialFetchException(
-                    message = e.message?.takeIf { it.isNotBlank() }
-                        ?: "Address search failed. Check your connection and try again.",
+                    message = "Address search failed. Check your connection and try again.",
                     cause = e,
                 ),
             )
@@ -375,83 +530,93 @@ class AerialTileFetcher(
         zoom: Int,
         linzApiKey: String?,
         gridSize: Int,
-    ): GridAttempt = coroutineScope {
-        val plan = TileMath.buildTileGrid(
-            latitude = latitude,
-            longitude = longitude,
-            zoom = zoom,
-            gridSize = gridSize,
-        )
+    ): GridAttempt = try {
+        withTimeout(GRID_FETCH_TIMEOUT_MS) {
+            coroutineScope {
+                val plan = TileMath.buildTileGrid(
+                    latitude = latitude,
+                    longitude = longitude,
+                    zoom = zoom,
+                    gridSize = gridSize,
+                )
 
-        val fetchedTiles = plan.cells.map { cell ->
-            async(Dispatchers.IO) {
-                downloadTile(
-                    cell = cell,
-                    provider = provider,
-                    linzApiKey = linzApiKey,
+                val fetchedTiles = plan.cells.map { cell ->
+                    async(Dispatchers.IO) {
+                        tileSemaphore.withPermit {
+                            currentCoroutineContext().ensureActive()
+                            downloadTile(
+                                cell = cell,
+                                provider = provider,
+                                linzApiKey = linzApiKey,
+                            )
+                        }
+                    }
+                }.awaitAll()
+
+                val authFailure = fetchedTiles.firstOrNull { it.httpCode == 401 || it.httpCode == 403 }
+                if (authFailure != null) {
+                    fetchedTiles.forEach { it.bitmap?.recycle() }
+                    return@coroutineScope GridAttempt.AuthFailure(authFailure.httpCode ?: 401)
+                }
+
+                val failedCount = fetchedTiles.count { it.bitmap == null }
+                val blankCount = fetchedTiles.count { it.isBlank }
+                val centerIndices = setOf(gridSize / 2, (gridSize - 1) / 2)
+                val centerBlankOrFailed = fetchedTiles.any {
+                    it.cell.row in centerIndices && it.cell.col in centerIndices && (it.bitmap == null || it.isBlank)
+                }
+
+                if (failedCount > 0 || centerBlankOrFailed || blankCount >= (plan.cells.size / 3).coerceAtLeast(2)) {
+                    val firstError = fetchedTiles.firstOrNull { it.error != null }?.error
+                    fetchedTiles.forEach { it.bitmap?.recycle() }
+                    return@coroutineScope GridAttempt.IncompleteOrBlank(
+                        firstError ?: "Satellite tiles returned blank at zoom $zoom.",
+                    )
+                }
+
+                val stitched = Bitmap.createBitmap(
+                    plan.bitmapSizePx,
+                    plan.bitmapSizePx,
+                    Bitmap.Config.ARGB_8888,
+                )
+                val canvas = Canvas(stitched)
+                val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+                val destRect = Rect()
+                try {
+                    fetchedTiles.forEach { result ->
+                        val tileBitmap = result.bitmap ?: return@forEach
+                        val left = result.cell.col * plan.tileSizePx
+                        val top = result.cell.row * plan.tileSizePx
+                        destRect.set(left, top, left + plan.tileSizePx, top + plan.tileSizePx)
+                        canvas.drawBitmap(tileBitmap, null, destRect, paint)
+                    }
+                } finally {
+                    fetchedTiles.forEach { it.bitmap?.recycle() }
+                }
+
+                GridAttempt.Success(
+                    StitchedAerialImage(
+                        bitmap = stitched,
+                        latitude = TileMath.clampLatitude(latitude),
+                        longitude = TileMath.normalizeLongitude(longitude),
+                        zoomUsed = zoom,
+                        providerUsed = provider,
+                        centerNormalizedX = plan.centerNormalizedX,
+                        centerNormalizedY = plan.centerNormalizedY,
+                    ),
                 )
             }
-        }.awaitAll()
-
-        val authFailure = fetchedTiles.firstOrNull { it.httpCode == 401 || it.httpCode == 403 }
-        if (authFailure != null) {
-            fetchedTiles.forEach { it.bitmap?.recycle() }
-            return@coroutineScope GridAttempt.AuthFailure(authFailure.httpCode ?: 401)
         }
-
-        val failedCount = fetchedTiles.count { it.bitmap == null }
-        val blankCount = fetchedTiles.count { it.isBlank }
-        val centerIndices = setOf(gridSize / 2, (gridSize - 1) / 2)
-        val centerBlankOrFailed = fetchedTiles.any {
-            it.cell.row in centerIndices && it.cell.col in centerIndices && (it.bitmap == null || it.isBlank)
-        }
-
-        if (failedCount > 0 || centerBlankOrFailed || blankCount >= (plan.cells.size / 3).coerceAtLeast(2)) {
-            val firstError = fetchedTiles.firstOrNull { it.error != null }?.error
-            fetchedTiles.forEach { it.bitmap?.recycle() }
-            return@coroutineScope GridAttempt.IncompleteOrBlank(
-                firstError ?: "Satellite tiles returned blank at zoom $zoom.",
-            )
-        }
-
-        val stitched = Bitmap.createBitmap(
-            plan.bitmapSizePx,
-            plan.bitmapSizePx,
-            Bitmap.Config.ARGB_8888,
-        )
-        val canvas = Canvas(stitched)
-        val paint = Paint(Paint.FILTER_BITMAP_FLAG)
-        val destRect = Rect()
-        try {
-            fetchedTiles.forEach { result ->
-                val tileBitmap = result.bitmap ?: return@forEach
-                val left = result.cell.col * plan.tileSizePx
-                val top = result.cell.row * plan.tileSizePx
-                destRect.set(left, top, left + plan.tileSizePx, top + plan.tileSizePx)
-                canvas.drawBitmap(tileBitmap, null, destRect, paint)
-            }
-        } finally {
-            fetchedTiles.forEach { it.bitmap?.recycle() }
-        }
-
-        GridAttempt.Success(
-            StitchedAerialImage(
-                bitmap = stitched,
-                latitude = TileMath.clampLatitude(latitude),
-                longitude = TileMath.normalizeLongitude(longitude),
-                zoomUsed = zoom,
-                providerUsed = provider,
-                centerNormalizedX = plan.centerNormalizedX,
-                centerNormalizedY = plan.centerNormalizedY,
-            ),
-        )
+    } catch (_: TimeoutCancellationException) {
+        GridAttempt.IncompleteOrBlank("Satellite tile download timed out. Check your connection and try again.")
     }
 
-    private fun downloadTile(
+    private suspend fun downloadTile(
         cell: TileGridCell,
         provider: AerialTileProvider,
         linzApiKey: String?,
     ): TileFetchResult {
+        currentCoroutineContext().ensureActive()
         val urlString = TileMath.tileUrl(
             provider = provider,
             zoom = cell.zoom,
@@ -459,17 +624,17 @@ class AerialTileFetcher(
             tileY = cell.tileY,
             linzApiKey = linzApiKey,
         )
-        var connection: HttpURLConnection? = null
+        var connection: HttpsURLConnection? = null
         return try {
-            connection = (URL(urlString).openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = TILE_CONNECT_TIMEOUT_MS
-                readTimeout = TILE_READ_TIMEOUT_MS
-                setRequestProperty("User-Agent", USER_AGENT)
-                setRequestProperty("Accept", "image/webp,image/jpeg,image/png,*/*")
-            }
+            connection = openHttpsConnection(
+                urlString = urlString,
+                connectTimeoutMs = TILE_CONNECT_TIMEOUT_MS,
+                readTimeoutMs = TILE_READ_TIMEOUT_MS,
+                acceptHeader = "image/webp,image/jpeg,image/png,*/*",
+            )
+            currentCoroutineContext().ensureActive()
             val code = connection.responseCode
-            if (code != HttpURLConnection.HTTP_OK) {
+            if (code != HttpsURLConnection.HTTP_OK) {
                 return TileFetchResult(
                     cell = cell,
                     httpCode = code,
@@ -477,30 +642,77 @@ class AerialTileFetcher(
                 )
             }
             val bytes = connection.inputStream.use { input ->
-                val out = ByteArrayOutputStream()
-                val buffer = ByteArray(8 * 1024)
-                var read: Int
-                while (input.read(buffer).also { read = it } != -1) {
-                    out.write(buffer, 0, read)
-                }
-                out.toByteArray()
+                SecurityUtils.readBoundedBytes(
+                    input = input,
+                    maxBytes = SecurityUtils.MAX_TILE_BYTES,
+                    contentLength = connection.contentLengthLong,
+                )
             }
+            currentCoroutineContext().ensureActive()
             if (bytes.isEmpty()) {
                 return TileFetchResult(cell = cell, isBlank = true, error = "Empty tile response.")
             }
-            val options = BitmapFactory.Options().apply {
-                inPreferredConfig = Bitmap.Config.ARGB_8888
-            }
-            val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+            val bitmap = decodeTileBitmapBounded(bytes)
                 ?: return TileFetchResult(cell = cell, error = "Could not decode tile image.")
             val blank = isLikelyBlankTile(bitmap, bytes.size)
             TileFetchResult(cell = cell, bitmap = bitmap, isBlank = blank, httpCode = code)
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (e: IOException) {
-            TileFetchResult(cell = cell, error = e.message ?: "Network error while downloading tile.")
+            TileFetchResult(cell = cell, error = friendlyNetworkError(e, "downloading satellite tiles"))
         } finally {
             connection?.disconnect()
         }
     }
+
+    private fun decodeTileBitmapBounded(bytes: ByteArray): Bitmap? =
+        runCatching {
+            val source = ImageDecoder.createSource(ByteBuffer.wrap(bytes))
+            ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                decoder.isMutableRequired = false
+                decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
+                if (!SecurityUtils.isValidImageDimensions(
+                        width = info.size.width,
+                        height = info.size.height,
+                        maxWidth = SecurityUtils.MAX_TILE_DIMENSION_PX,
+                        maxHeight = SecurityUtils.MAX_TILE_DIMENSION_PX,
+                    )
+                ) {
+                    throw IllegalArgumentException("Tile image dimensions exceed safe limits.")
+                }
+            }
+        }.getOrNull()
+
+    private fun openHttpsConnection(
+        urlString: String,
+        connectTimeoutMs: Int,
+        readTimeoutMs: Int,
+        acceptHeader: String,
+    ): HttpsURLConnection {
+        val url = URL(urlString)
+        if (!url.protocol.equals("https", ignoreCase = true)) {
+            throw IOException("Only HTTPS connections are permitted.")
+        }
+        val connection = url.openConnection() as? HttpsURLConnection
+            ?: throw IOException("Expected HTTPS connection.")
+        return connection.apply {
+            requestMethod = "GET"
+            instanceFollowRedirects = false
+            connectTimeout = connectTimeoutMs
+            readTimeout = readTimeoutMs
+            setRequestProperty("User-Agent", USER_AGENT)
+            setRequestProperty("Accept", acceptHeader)
+        }
+    }
+
+    private fun friendlyNetworkError(error: IOException, action: String): String =
+        when (error) {
+            is SocketTimeoutException -> "Connection timed out while $action. Check your connection and try again."
+            is UnknownHostException -> "No internet connection. Unable to reach the server."
+            is SSLException -> "Secure connection failed while $action."
+            else -> "Network error while $action. Check your connection and try again."
+        }
 
     /**
      * Detects solid-color or "Map data not yet available" placeholder tiles by checking byte size
@@ -577,6 +789,7 @@ class AerialTileFetcher(
 
         return addresses.mapNotNull { address ->
             if (!address.hasLatitude() || !address.hasLongitude()) return@mapNotNull null
+            if (!isValidLatLon(address.latitude, address.longitude)) return@mapNotNull null
             val formatted = (0..address.maxAddressLineIndex)
                 .mapNotNull { idx -> address.getAddressLine(idx)?.takeIf { it.isNotBlank() } }
                 .joinToString(", ")
@@ -632,27 +845,42 @@ class AerialTileFetcher(
             ?: listOfNotNull(first.thoroughfare, first.locality).joinToString(", ").takeIf { it.isNotBlank() }
     }
 
-    private fun queryNominatim(query: String): List<GeoLocationResult> {
+    private suspend fun queryNominatim(query: String): List<GeoLocationResult> {
+        nominatimMutex.withLock {
+            val now = System.currentTimeMillis()
+            val waitMs = (lastNominatimRequestAtMs + NOMINATIM_MIN_INTERVAL_MS) - now
+            if (waitMs > 0L) {
+                delay(waitMs)
+            }
+            lastNominatimRequestAtMs = System.currentTimeMillis()
+        }
         val encoded = URLEncoder.encode(query, Charsets.UTF_8.name())
         val urlString = "https://nominatim.openstreetmap.org/search?format=json&limit=$MAX_SEARCH_RESULTS&q=$encoded"
-        var connection: HttpURLConnection? = null
+        var connection: HttpsURLConnection? = null
         return try {
-            connection = (URL(urlString).openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = NOMINATIM_TIMEOUT_MS
-                readTimeout = NOMINATIM_TIMEOUT_MS
-                setRequestProperty("User-Agent", USER_AGENT)
-                setRequestProperty("Accept", "application/json")
-            }
+            connection = openHttpsConnection(
+                urlString = urlString,
+                connectTimeoutMs = NOMINATIM_TIMEOUT_MS,
+                readTimeoutMs = NOMINATIM_TIMEOUT_MS,
+                acceptHeader = "application/json",
+            )
             val code = connection.responseCode
-            if (code != HttpURLConnection.HTTP_OK) {
+            if (code != HttpsURLConnection.HTTP_OK) {
                 throw AerialFetchException("Address lookup failed (HTTP $code).", httpCode = code)
             }
-            val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val bodyBytes = connection.inputStream.use { input ->
+                SecurityUtils.readBoundedBytes(
+                    input = input,
+                    maxBytes = SecurityUtils.MAX_NOMINATIM_BYTES,
+                    contentLength = connection.contentLengthLong,
+                )
+            }
+            val body = String(bodyBytes, Charsets.UTF_8)
             val places = json.decodeFromString<List<NominatimPlaceDto>>(body)
             places.mapNotNull { place ->
                 val lat = place.lat.toDoubleOrNull() ?: return@mapNotNull null
                 val lon = place.lon.toDoubleOrNull() ?: return@mapNotNull null
+                if (!isValidLatLon(lat, lon)) return@mapNotNull null
                 GeoLocationResult(
                     displayName = place.displayName.ifBlank { query },
                     latitude = lat,
@@ -668,14 +896,23 @@ class AerialTileFetcher(
     companion object {
         private const val PREFS_NAME = "garden_control_aerial_prefs"
         private const val KEY_LINZ_API = "linz_api_key"
+        private const val ANDROID_KEYSTORE = "AndroidKeyStore"
+        private const val KEYSTORE_ALIAS = "nz.brewjunk.gardencontrol.linz_api_key"
+        private const val AES_GCM_TRANSFORMATION = "AES/GCM/NoPadding"
+        private const val ENCRYPTED_PREFIX = "enc:v1:"
+        private const val GCM_IV_LENGTH_BYTES = 12
+        private const val GCM_TAG_LENGTH_BITS = 128
         private const val USER_AGENT = "GardenControl/1.0 (Android; nz.brewjunk.gardencontrol)"
         private const val ESRI_PRIMARY_ZOOM = 19
         private const val ESRI_FALLBACK_ZOOM = 18
         private const val MAX_SEARCH_RESULTS = 5
+        private const val MAX_CONCURRENT_TILE_DOWNLOADS = 4
         private const val MIN_VALID_TILE_BYTES = 1_500
         private const val TILE_CONNECT_TIMEOUT_MS = 10_000
         private const val TILE_READ_TIMEOUT_MS = 15_000
+        private const val GRID_FETCH_TIMEOUT_MS = 30_000L
         private const val NOMINATIM_TIMEOUT_MS = 10_000
+        private const val NOMINATIM_MIN_INTERVAL_MS = 1_000L
         private const val GEOCODER_TIMEOUT_MS = 5_000L
         private const val LOCATION_TIMEOUT_MS = 10_000L
     }

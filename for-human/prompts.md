@@ -180,3 +180,5 @@ git push origin main --tags
 
 ## Troubleshooting Tip
 If any phase hits a stubborn Gradle or Compose error twice in a row on `Helium`, switch `/model` to **`Gemini 4 Neon (High)`** for that fix, then drop back down for the next phase.
+
+

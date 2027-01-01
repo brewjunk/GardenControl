@@ -8,8 +8,9 @@
   - `data/model/`: `GardenEnums.kt`
   - `data/repository/`: `PlantRepository.kt`, `PropertyRepository.kt`, `ScheduleRepository.kt`, `ShedRepository.kt`
   - `di/`: `AppContainer.kt`
-  - `domain/`: `MapCoordinateTransform.kt`, `ScheduleOrganizer.kt`, `ShedItemMatcher.kt`, `TaskScheduleCalculator.kt`, `TileMath.kt`
-  - `notifications/`: `GardenReminderWorker.kt`, `NotificationHelper.kt`
+  - `domain/`: `MapCoordinateTransform.kt`, `ScheduleOrganizer.kt`, `SecurityUtils.kt`, `ShedItemMatcher.kt`, `SplashTiming.kt`, `TaskScheduleCalculator.kt`, `TileMath.kt`
+  - `domain/SecurityUtils.kt`: `class PayloadTooLargeException(message: String) : IOException`, `object SecurityUtils` (`MAX_TILE_BYTES`, `MAX_NOMINATIM_BYTES`, `MAX_INLINE_IMAGE_BYTES`, `MAX_TILE_DIMENSION_PX`, `MAX_INLINE_IMAGE_DIMENSION_PX`, `MAX_SOURCE_IMAGE_PIXELS`, `MAX_FILE_PREFIX_LENGTH`, `redactSensitiveUrlParams`, `readBoundedBytes`, `isValidImageDimensions`, `sanitizeFilePrefix`) — pure Kotlin, zero `android.*` imports.
+- `notifications/`: `GardenReminderWorker.kt`, `NotificationHelper.kt`
   - `ui/components/`: `BotanicalComponents.kt`
   - `ui/map/`: `AerialFinderSheet.kt`, `MapScreen.kt`, `MapViewModel.kt`, `PlantDetailSheet.kt`, `PlantMarkerCanvas.kt`, `PropertyEditorSheet.kt`, `PropertyMapCanvas.kt`
   - `ui/navigation/`: `GardenNav.kt`
@@ -19,8 +20,9 @@
   - `ui/splash/`: `BotanicalSplashScreen.kt`
   - `ui/theme/`: `Color.kt`, `Theme.kt`, `Type.kt`
 - `test/`: `ExampleUnitTest.kt`
-  - `data/ai/`: `PlantAiServiceTest.kt`, `ShedAiServiceTest.kt`
-  - `domain/`: `MapCoordinateTransformTest.kt`, `ScheduleOrganizerTest.kt`, `ShedItemMatcherTest.kt`, `TaskScheduleCalculatorTest.kt`, `TileMathTest.kt`
+  - `data/ai/`: `PlantAiServiceTest.kt`, `SecurityHardeningTest.kt`, `ShedAiServiceTest.kt`
+  - `domain/`: `MapCoordinateTransformTest.kt`, `ScheduleOrganizerTest.kt`, `SecurityUtilsTest.kt`, `ShedItemMatcherTest.kt`, `SplashTimingTest.kt`, `TaskScheduleCalculatorTest.kt`, `TileMathTest.kt`
+- `debug/` & `release/`: `AppCheckInstaller.kt` (source-set split for Debug vs. Play Integrity App Check)
   - `ui/map/`: `PropertyFormStateTest.kt` | `ui/shed/`: `ShedUiStateTest.kt`
 
 ## `di/AppContainer.kt`
@@ -86,10 +88,10 @@
   - `suspend saveFromUri(uri: Uri, bucket: ImageBucket, prefix: String = bucket.folderName, maxDimensionPx: Int = bucket.maxDimensionPx, jpegQuality: Int = AiConfig.PHOTO_JPEG_QUALITY): SavedImage`
   - `suspend saveBitmap(bitmap: Bitmap, bucket: ImageBucket, prefix: String = bucket.folderName, maxDimensionPx: Int = bucket.maxDimensionPx, jpegQuality: Int = AiConfig.PHOTO_JPEG_QUALITY): SavedImage`
   - `suspend loadBitmap(absolutePath: String, maxDimensionPx: Int = AiConfig.MAX_PHOTO_DIMENSION_PX): Bitmap?`
-  - `deleteFile(absolutePath: String?): Boolean`; `deleteFiles(paths: Iterable<String?>)`
+  - `deleteFile(absolutePath: String?): Boolean`; `deleteFiles(paths: Iterable<String?>)`; `deleteTempCameraFile(absolutePath: String?): Boolean`; `sweepStaleCameraCache(maxAgeMillis: Long = DEFAULT_TEMP_CAMERA_MAX_AGE_MS): Int` (`companion.CAMERA_CACHE_DIR = "camera"`)
 
 ## `domain/TaskScheduleCalculator.kt`
-- `object TaskScheduleCalculator`
+- `object TaskScheduleCalculator`: `MIN_INTERVAL_DAYS = 1`, `MAX_INTERVAL_DAYS = 365``
   - `startOfDayEpochMillis(date: LocalDate, zoneId: ZoneId = ZoneId.systemDefault()): Long`
   - `endOfDayEpochMillis(date: LocalDate, zoneId: ZoneId = ZoneId.systemDefault()): Long`
   - `toLocalDate(epochMillis: Long, zoneId: ZoneId = ZoneId.systemDefault()): LocalDate`

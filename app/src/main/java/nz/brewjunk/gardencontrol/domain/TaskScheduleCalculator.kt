@@ -11,6 +11,8 @@ import java.time.ZoneId
  */
 object TaskScheduleCalculator {
     private const val DEFAULT_INTERVAL_DAYS = 14
+    const val MIN_INTERVAL_DAYS = 1
+    const val MAX_INTERVAL_DAYS = 365
 
     fun startOfDayEpochMillis(date: LocalDate, zoneId: ZoneId = ZoneId.systemDefault()): Long =
         date.atStartOfDay(zoneId).toInstant().toEpochMilli()
@@ -38,7 +40,8 @@ object TaskScheduleCalculator {
                 if (dueImmediatelyForInterval) {
                     referenceDate
                 } else {
-                    val safeDays = (intervalDays ?: DEFAULT_INTERVAL_DAYS).coerceAtLeast(1)
+                    val safeDays = (intervalDays ?: DEFAULT_INTERVAL_DAYS)
+                        .coerceIn(MIN_INTERVAL_DAYS, MAX_INTERVAL_DAYS)
                     referenceDate.plusDays(safeDays.toLong())
                 }
             }
@@ -67,7 +70,8 @@ object TaskScheduleCalculator {
         val nextDate = when (recurrenceType) {
             RecurrenceType.ONE_OFF -> null
             RecurrenceType.INTERVAL_DAYS -> {
-                val safeDays = (intervalDays ?: DEFAULT_INTERVAL_DAYS).coerceAtLeast(1)
+                val safeDays = (intervalDays ?: DEFAULT_INTERVAL_DAYS)
+                    .coerceIn(MIN_INTERVAL_DAYS, MAX_INTERVAL_DAYS)
                 completionDate.plusDays(safeDays.toLong())
             }
             RecurrenceType.SEASONAL_MONTHS -> nextSeasonalDate(
@@ -116,7 +120,7 @@ object TaskScheduleCalculator {
         referenceDate: LocalDate = LocalDate.now(),
         zoneId: ZoneId = ZoneId.systemDefault(),
     ): Long {
-        val safeDays = days.coerceAtLeast(1)
+        val safeDays = days.coerceIn(MIN_INTERVAL_DAYS, MAX_INTERVAL_DAYS)
         val currentDueDate = toLocalDate(currentDueAt, zoneId)
         val baseDate = if (currentDueDate.isAfter(referenceDate)) currentDueDate else referenceDate
         return startOfDayEpochMillis(baseDate.plusDays(safeDays.toLong()), zoneId)

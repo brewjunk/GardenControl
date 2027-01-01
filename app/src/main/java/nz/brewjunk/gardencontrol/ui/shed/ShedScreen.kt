@@ -116,6 +116,7 @@ fun ShedScreen(
 
     var showPhotoSourceDialog by rememberSaveable { mutableStateOf(false) }
     var pendingCameraUriString by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingCameraFilePath by rememberSaveable { mutableStateOf<String?>(null) }
 
     val galleryLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
@@ -129,9 +130,13 @@ fun ShedScreen(
         contract = ActivityResultContracts.TakePicture(),
     ) { captured ->
         val uri = pendingCameraUriString?.toUri()
+        val tempPath = pendingCameraFilePath
         pendingCameraUriString = null
+        pendingCameraFilePath = null
         if (captured && uri != null) {
-            viewModel.scanLabelFromUri(uri)
+            viewModel.scanLabelFromUri(uri, tempCacheFilePath = tempPath)
+        } else if (tempPath != null) {
+            File(tempPath).delete()
         }
     }
 
@@ -161,8 +166,9 @@ fun ShedScreen(
             onDismiss = { showPhotoSourceDialog = false },
             onTakePhoto = {
                 showPhotoSourceDialog = false
-                val uri = createTempCameraUri(context)
+                val (uri, file) = createTempCameraUri(context)
                 pendingCameraUriString = uri.toString()
+                pendingCameraFilePath = file.absolutePath
                 cameraLauncher.launch(uri)
             },
             onPickGallery = {
@@ -999,14 +1005,15 @@ private fun ShedCategory.icon(): ImageVector = when (this) {
     ShedCategory.OTHER -> Icons.Outlined.Category
 }
 
-private fun createTempCameraUri(context: Context): Uri {
+private fun createTempCameraUri(context: Context): Pair<Uri, File> {
     val cameraDir = File(context.cacheDir, "camera").apply { mkdirs() }
     val photoFile = File(cameraDir, "shed_scan_${UUID.randomUUID()}.jpg")
-    return FileProvider.getUriForFile(
+    val uri = FileProvider.getUriForFile(
         context,
         "${context.packageName}.fileprovider",
         photoFile,
     )
+    return uri to photoFile
 }
 
 private val previewItems = listOf(

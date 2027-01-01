@@ -3,7 +3,4 @@
     <cache-path
         name="camera_cache"
         path="camera/" />
-    <files-path
-        name="app_files"
-        path="." />
 </paths>
