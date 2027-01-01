@@ -1,0 +1,20 @@
+{
+  "minLines": 8,
+  "minTokens": 50,
+  "reporters": ["ai"],
+  "ignore": [
+    "**/build/**",
+    "**/.gradle/**",
+    "**/.kotlin/**",
+    "**/.idea/**",
+    "**/.agent/**",
+    "**/app/schemas/**",
+    "**/gradle/**",
+    "**/for-human/**",
+    "**/*.md",
+    "**/*.json",
+    "**/*.xml",
+    "**/*.properties",
+    "**/*.pro"
+  ]
+}
