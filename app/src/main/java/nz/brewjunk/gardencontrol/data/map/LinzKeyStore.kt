@@ -22,10 +22,14 @@ internal class LinzKeyStore(context: Context) {
     } else {
       val trimmed = stored.trim()
       if (isValidLinzApiKey(trimmed)) {
-        encrypt(trimmed)?.let { encrypted ->
+        val encrypted = encrypt(trimmed)
+        if (encrypted != null) {
           prefs.edit { putString(KEY_LINZ_API, encrypted) }
+          trimmed
+        } else {
+          prefs.edit { remove(KEY_LINZ_API) }
+          ""
         }
-        trimmed
       } else {
         prefs.edit { remove(KEY_LINZ_API) }
         ""
@@ -33,15 +37,16 @@ internal class LinzKeyStore(context: Context) {
     }
   }
 
-  fun saveApiKey(apiKey: String) {
+  fun saveApiKey(apiKey: String): Boolean {
     val trimmed = apiKey.trim()
     if (trimmed.isEmpty()) {
       prefs.edit { remove(KEY_LINZ_API) }
-      return
+      return true
     }
-    if (!isValidLinzApiKey(trimmed)) return
-    val encrypted = encrypt(trimmed) ?: return
+    if (!isValidLinzApiKey(trimmed)) return false
+    val encrypted = encrypt(trimmed) ?: return false
     prefs.edit { putString(KEY_LINZ_API, encrypted) }
+    return true
   }
 
   private fun getOrCreateAesKey(): SecretKey {

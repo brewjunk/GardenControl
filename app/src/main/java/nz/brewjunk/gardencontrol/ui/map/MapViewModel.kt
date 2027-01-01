@@ -777,13 +777,13 @@ class MapViewModel(
   }
 
   fun openAerialFinder() {
-    val savedKey = aerialTileFetcher.getLinzApiKey()
+    val hasKey = aerialTileFetcher.hasLinzApiKey()
     transientState.update { state ->
       state.copy(
         aerialFinder = AerialFinderUiState(
           isOpen = true,
-          linzApiKey = savedKey,
-          selectedProvider = if (savedKey.isNotBlank()) {
+          hasLinzApiKey = hasKey,
+          selectedProvider = if (hasKey) {
             AerialTileProvider.LINZ_NZ_AERIAL
           } else {
             AerialTileProvider.ESRI_WORLD_IMAGERY
@@ -931,17 +931,17 @@ class MapViewModel(
   fun selectAerialSearchResult(result: GeoLocationResult) {
     val finder = transientState.value.aerialFinder
     val provider =
-      if (finder.selectedProvider == AerialTileProvider.LINZ_NZ_AERIAL && finder.linzApiKey.isBlank()) {
+      if (finder.selectedProvider == AerialTileProvider.LINZ_NZ_AERIAL && !finder.hasLinzApiKey) {
         AerialTileProvider.ESRI_WORLD_IMAGERY
       } else {
         finder.selectedProvider
       }
-    fetchAerialTilesFor(result, provider, finder.linzApiKey)
+    fetchAerialTilesFor(result, provider)
   }
 
   fun selectAerialProvider(provider: AerialTileProvider) {
     val finder = transientState.value.aerialFinder
-    if (provider == AerialTileProvider.LINZ_NZ_AERIAL && finder.linzApiKey.isBlank()) {
+    if (provider == AerialTileProvider.LINZ_NZ_AERIAL && !finder.hasLinzApiKey) {
       transientState.update { state ->
         state.copy(
           aerialFinder = state.aerialFinder.copy(
@@ -963,7 +963,7 @@ class MapViewModel(
     }
     val selected = finder.selectedLocation
     if (selected != null) {
-      fetchAerialTilesFor(selected, provider, finder.linzApiKey)
+      fetchAerialTilesFor(selected, provider)
     }
   }
 
@@ -979,8 +979,20 @@ class MapViewModel(
 
   fun saveLinzApiKey(rawKey: String) {
     val trimmed = rawKey.trim()
-    aerialTileFetcher.saveLinzApiKey(trimmed)
-    val nextProvider = if (trimmed.isNotEmpty()) {
+    val saved = aerialTileFetcher.saveLinzApiKey(trimmed)
+    if (!saved) {
+      transientState.update { state ->
+        state.copy(
+          aerialFinder = state.aerialFinder.copy(
+            showLinzKeyEditor = true,
+            errorMessage = "Invalid LINZ API key format. Use 8-128 letters, digits, hyphens, or underscores.",
+          ),
+        )
+      }
+      return
+    }
+    val hasKey = trimmed.isNotEmpty()
+    val nextProvider = if (hasKey) {
       AerialTileProvider.LINZ_NZ_AERIAL
     } else {
       AerialTileProvider.ESRI_WORLD_IMAGERY
@@ -989,7 +1001,7 @@ class MapViewModel(
     transientState.update { state ->
       state.copy(
         aerialFinder = state.aerialFinder.copy(
-          linzApiKey = trimmed,
+          hasLinzApiKey = hasKey,
           selectedProvider = nextProvider,
           showLinzKeyEditor = false,
           errorMessage = null,
@@ -997,14 +1009,13 @@ class MapViewModel(
       )
     }
     if (selected != null) {
-      fetchAerialTilesFor(selected, nextProvider, trimmed)
+      fetchAerialTilesFor(selected, nextProvider)
     }
   }
 
   private fun fetchAerialTilesFor(
     location: GeoLocationResult,
     provider: AerialTileProvider,
-    linzKey: String,
   ) {
     aerialFetchJob?.cancel()
     val previousBitmap = transientState.value.aerialFinder.stitchedImage?.bitmap
@@ -1027,7 +1038,6 @@ class MapViewModel(
         latitude = location.latitude,
         longitude = location.longitude,
         preferredProvider = provider,
-        linzApiKey = linzKey,
       ).onSuccess { stitched ->
         transientState.update { state ->
           state.copy(

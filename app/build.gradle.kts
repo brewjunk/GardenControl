@@ -26,8 +26,6 @@ android {
     release {
       optimization {
         enable = true
-        packageScope =
-          setOf("nz.brewjunk.gardencontrol.**", "androidx.**", "kotlin.**", "kotlinx.**")
       }
     }
   }

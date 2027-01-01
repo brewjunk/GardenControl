@@ -104,7 +104,9 @@ class AerialTileFetcher(context: Context) {
 
   fun getLinzApiKey(): String = linzKeyStore.getApiKey()
 
-  fun saveLinzApiKey(apiKey: String) = linzKeyStore.saveApiKey(apiKey)
+  fun hasLinzApiKey(): Boolean = linzKeyStore.getApiKey().isNotBlank()
+
+  fun saveLinzApiKey(apiKey: String): Boolean = linzKeyStore.saveApiKey(apiKey)
 
   suspend fun fetchAerialGrid(
     latitude: Double,

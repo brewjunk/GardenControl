@@ -89,3 +89,4 @@ Work through **one phase (or 1–2 tasks) at a time**. Run `.\gradlew.bat assemb
 ## Maintenance
 
 - [x] ~~Style & Hygiene Sweep (Audit Tiers 1–3, previews, unused imports, wrapper cleanup, and 2-space Kotlin indentation + `.editorconfig`)~~
+- [x] ~~Security Hardening — Deps, Manifest & Secrets (backup lockdown, strip FOREGROUND_SERVICE, full R8 scope, .gitignore, LINZ key hygiene)~~

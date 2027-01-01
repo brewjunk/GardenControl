@@ -14,7 +14,7 @@
 .cxx
 local.properties
 
-app/google-services.json
+google-services.json
 /.handoff.md
 /resources/
 
@@ -24,4 +24,14 @@ app/google-services.json
 keystore.properties
 
 /for-human/
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.pk8
+*service-account*.json
+*firebase-adminsdk*.json
+*.hprof
+*.log
 

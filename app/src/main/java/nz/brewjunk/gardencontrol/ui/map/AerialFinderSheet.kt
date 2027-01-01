@@ -108,7 +108,7 @@ data class AerialFinderUiState(
   val searchResults: List<GeoLocationResult> = emptyList(),
   val selectedLocation: GeoLocationResult? = null,
   val selectedProvider: AerialTileProvider = AerialTileProvider.ESRI_WORLD_IMAGERY,
-  val linzApiKey: String = "",
+  val hasLinzApiKey: Boolean = false,
   val showLinzKeyEditor: Boolean = false,
   val stitchedImage: StitchedAerialImage? = null,
   val errorMessage: String? = null,
@@ -172,7 +172,7 @@ internal fun AerialFinderSheetContent(
   modifier: Modifier = Modifier,
 ) {
   val botanical = LocalBotanicalColors.current
-  var linzDraftKey by remember(state.linzApiKey) { mutableStateOf(state.linzApiKey) }
+  var linzDraftKey by remember(state.showLinzKeyEditor) { mutableStateOf("") }
   var showLinzKeyText by remember(state.showLinzKeyEditor) { mutableStateOf(false) }
   var viewportSize by remember { mutableStateOf(IntSize.Zero) }
   var framingTransform by remember(state.stitchedImage) {
@@ -328,7 +328,7 @@ internal fun AerialFinderSheetContent(
           modifier = Modifier.size(15.dp),
         )
         Spacer(modifier = Modifier.width(4.dp))
-        Text(if (state.linzApiKey.isBlank()) "LINZ Key" else "Key Saved")
+        Text(if (state.hasLinzApiKey) "Key Saved" else "LINZ Key")
       }
     }
 
@@ -350,7 +350,9 @@ internal fun AerialFinderSheetContent(
           OutlinedTextField(
             value = linzDraftKey,
             onValueChange = { linzDraftKey = it },
-            placeholder = { Text("Paste your LINZ API key") },
+            placeholder = {
+              Text(if (state.hasLinzApiKey) "Enter new key (or blank to clear)" else "Paste your LINZ API key")
+            },
             singleLine = true,
             visualTransformation = if (showLinzKeyText) {
               VisualTransformation.None
