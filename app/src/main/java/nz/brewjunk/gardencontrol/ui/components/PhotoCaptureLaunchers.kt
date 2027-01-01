@@ -67,7 +67,7 @@ fun rememberPhotoCaptureLaunchers(
         if (captured && uri != null) {
             currentOnImageSelected(uri, tempPath)
         } else if (tempPath != null) {
-            File(tempPath).delete()
+            deleteTempCameraFileIfConfined(context, tempPath)
         }
     }
 
@@ -85,6 +85,16 @@ fun rememberPhotoCaptureLaunchers(
                 )
             },
         )
+    }
+}
+
+private fun deleteTempCameraFileIfConfined(context: Context, absolutePath: String) {
+    val cameraDir = File(context.cacheDir, LocalImageStore.CAMERA_CACHE_DIR)
+    val target = File(absolutePath)
+    runCatching {
+        if (target.exists() && target.canonicalPath.startsWith(cameraDir.canonicalPath + File.separator)) {
+            target.delete()
+        }
     }
 }
 

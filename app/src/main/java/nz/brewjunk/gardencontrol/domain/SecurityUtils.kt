@@ -16,11 +16,12 @@ object SecurityUtils {
     const val MAX_INLINE_IMAGE_BYTES: Int = 10 * 1024 * 1024
     const val MAX_TILE_DIMENSION_PX: Int = 2048
     const val MAX_INLINE_IMAGE_DIMENSION_PX: Int = 4096
+    const val MAX_SOURCE_IMAGE_DIMENSION_PX: Int = 16_384
     const val MAX_SOURCE_IMAGE_PIXELS: Long = 100_000_000L
     const val MAX_FILE_PREFIX_LENGTH: Int = 40
 
     private val SENSITIVE_QUERY_PARAM_REGEX = Regex(
-        pattern = """([?&](?:api|key|token)=)[^&\s#]+""",
+        pattern = """([?&](?:api[_-]?key|access[_-]?token|auth|secret|sig|api|key|token)=)[^&\s#]+""",
         option = RegexOption.IGNORE_CASE,
     )
     private val UNSAFE_PREFIX_CHARS_REGEX = Regex("[^a-zA-Z0-9_-]")

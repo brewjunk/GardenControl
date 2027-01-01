@@ -173,8 +173,8 @@ class LocalImageStore(private val context: Context) {
     ): Bitmap {
         val decoded = decodeSoftwareSrgbBounded(
             source = source,
-            maxWidth = Int.MAX_VALUE,
-            maxHeight = Int.MAX_VALUE,
+            maxWidth = SecurityUtils.MAX_SOURCE_IMAGE_DIMENSION_PX,
+            maxHeight = SecurityUtils.MAX_SOURCE_IMAGE_DIMENSION_PX,
             maxPixels = SecurityUtils.MAX_SOURCE_IMAGE_PIXELS,
             targetMaxDimensionPx = maxDimensionPx,
             dimensionErrorMessage = "Image dimensions exceed safe decoding limits.",

@@ -108,7 +108,17 @@ class MapCartoonizerService(
         candidateParts
             .filterIsInstance<ImagePart>()
             .firstOrNull { !it.isThought }
-            ?.let { return it.image }
+            ?.image
+            ?.takeIf { bitmap ->
+                SecurityUtils.isValidImageDimensions(
+                    width = bitmap.width,
+                    height = bitmap.height,
+                    maxWidth = SecurityUtils.MAX_INLINE_IMAGE_DIMENSION_PX,
+                    maxHeight = SecurityUtils.MAX_INLINE_IMAGE_DIMENSION_PX,
+                    maxPixels = SecurityUtils.MAX_SOURCE_IMAGE_PIXELS,
+                )
+            }
+            ?.let { return it }
 
         // Next check non-thought InlineDataPart with an image MIME type
         val inlineImagePart = candidateParts

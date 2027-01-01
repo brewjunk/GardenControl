@@ -22,10 +22,13 @@ class SecurityUtilsTest {
 
     @Test
     fun redactSensitiveUrlParams_isCaseInsensitiveAndLeavesUnrelatedParams() {
-        val message = "Failed GET https://example.com/path?API=MyKey&q=12+Main+St#frag"
+        val message = "Failed GET https://example.com/path?API=MyKey&api_key=k1&apikey=k2&access_token=t1&auth=a1&secret=s1&sig=sg1&q=12+Main+St#frag"
         val redacted = SecurityUtils.redactSensitiveUrlParams(message)
 
-        assertEquals("Failed GET https://example.com/path?API=[REDACTED]&q=12+Main+St#frag", redacted)
+        assertEquals(
+            "Failed GET https://example.com/path?API=[REDACTED]&api_key=[REDACTED]&apikey=[REDACTED]&access_token=[REDACTED]&auth=[REDACTED]&secret=[REDACTED]&sig=[REDACTED]&q=12+Main+St#frag",
+            redacted,
+        )
     }
 
     @Test
@@ -67,6 +70,14 @@ class SecurityUtilsTest {
         assertFalse(SecurityUtils.isValidImageDimensions(512, -1, 2048, 2048))
         assertFalse(SecurityUtils.isValidImageDimensions(2049, 512, 2048, 2048))
         assertFalse(SecurityUtils.isValidImageDimensions(10_001, 10_001, 20_000, 20_000, maxPixels = 100_000_000L))
+        assertFalse(
+            SecurityUtils.isValidImageDimensions(
+                width = SecurityUtils.MAX_SOURCE_IMAGE_DIMENSION_PX + 1,
+                height = 1,
+                maxWidth = SecurityUtils.MAX_SOURCE_IMAGE_DIMENSION_PX,
+                maxHeight = SecurityUtils.MAX_SOURCE_IMAGE_DIMENSION_PX,
+            ),
+        )
     }
 
     @Test

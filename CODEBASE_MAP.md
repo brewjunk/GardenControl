@@ -60,7 +60,7 @@
 - `data class ReminderSettings(enabled = false, hour = 8, minute = 0) { formattedTime() }` | `class ReminderPreferences(context)`: `load()`, `save(settings)`
 
 ## `domain/` (pure Kotlin, zero `android.*` imports)
-- `SecurityUtils.kt`: `PayloadTooLargeException : IOException`, `object SecurityUtils` (`MAX_TILE_BYTES`, `MAX_NOMINATIM_BYTES`, `MAX_INLINE_IMAGE_BYTES`, `MAX_TILE_DIMENSION_PX`, `MAX_INLINE_IMAGE_DIMENSION_PX`, `MAX_SOURCE_IMAGE_PIXELS`, `MAX_FILE_PREFIX_LENGTH`, `redactSensitiveUrlParams`, `readBoundedBytes`, `isValidImageDimensions`, `sanitizeFilePrefix`)
+- `SecurityUtils.kt`: `PayloadTooLargeException : IOException`, `object SecurityUtils` (`MAX_TILE_BYTES`, `MAX_NOMINATIM_BYTES`, `MAX_INLINE_IMAGE_BYTES`, `MAX_TILE_DIMENSION_PX`, `MAX_INLINE_IMAGE_DIMENSION_PX`, `MAX_SOURCE_IMAGE_DIMENSION_PX`, `MAX_SOURCE_IMAGE_PIXELS`, `MAX_FILE_PREFIX_LENGTH`, `redactSensitiveUrlParams`, `readBoundedBytes`, `isValidImageDimensions`, `sanitizeFilePrefix`)
 - `TaskScheduleCalculator.kt`: `MIN_INTERVAL_DAYS = 1`, `MAX_INTERVAL_DAYS = 365`, `startOfDayEpochMillis`, `endOfDayEpochMillis`, `toLocalDate`, `computeInitialDueAt`, `computeNextDueAfterCompletion`, `nextSeasonalDate`, `computeSnoozedDueAt`, `formatRecurrenceSummary`
 - `ScheduleOrganizer.kt`: `enum class ScheduleBucket { OVERDUE, DUE_SOON, UPCOMING }`, `GroupedSchedule(overdue, dueSoon, upcoming)`, `ReminderSummary(totalCount, overdueCount, propertyLines, headline, body)`, `object ScheduleOrganizer` (`classifyBucket`, `groupTasks`, `buildReminderSummary`, `computeInitialDelayMillis`)
 
