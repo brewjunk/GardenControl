@@ -4,16 +4,16 @@
 - `main/`: `GardenControlApp.kt`, `MainActivity.kt`
   - `data/ai/`: `AiConfig.kt`, `MapCartoonizerService.kt`, `PlantAiParser.kt`, `PlantAiService.kt`, `ShedAiService.kt`
   - `data/local/`: `Entities.kt`, `GardenDaos.kt`, `GardenDatabase.kt`, `GardenTypeConverters.kt`, `LocalImageStore.kt`, `ReminderPreferences.kt`
-  - `data/map/`: `AerialTileFetcher.kt` | `data/model/`: `GardenEnums.kt`
+  - `data/map/`: `AerialTileFetcher.kt`, `GeocodingHelper.kt`, `LinzKeyStore.kt` | `data/model/`: `GardenEnums.kt`
   - `data/repository/`: `PlantRepository.kt`, `PropertyRepository.kt`, `ScheduleRepository.kt`, `ShedRepository.kt`
   - `di/`: `AppContainer.kt`
   - `domain/`: `MapCoordinateTransform.kt`, `ScheduleOrganizer.kt`, `SecurityUtils.kt`, `ShedItemMatcher.kt`, `SplashTiming.kt`, `TaskScheduleCalculator.kt`, `TileMath.kt`
   - `notifications/`: `GardenReminderWorker.kt`, `NotificationHelper.kt`
   - `ui/components/`: `BotanicalComponents.kt`, `PhotoCaptureLaunchers.kt`
-  - `ui/map/`: `AerialFinderSheet.kt`, `MapScreen.kt`, `MapViewModel.kt`, `PlantDetailSheet.kt`, `PlantMarkerCanvas.kt`, `PropertyEditorSheet.kt`, `PropertyMapCanvas.kt`
+  - `ui/map/`: `AerialFinderSheet.kt`, `MapOverlays.kt`, `MapScreen.kt`, `MapViewModel.kt`, `PlantDetailSheet.kt`, `PlantMarkerCanvas.kt`, `PropertyEditorSheet.kt`, `PropertyFormState.kt`, `PropertyMapCanvas.kt`, `QuickCareLogDialog.kt`
   - `ui/navigation/`: `GardenNav.kt` | `ui/plant/`: `AddPlantFlowScreen.kt`, `AddPlantPhotoStep.kt`, `AddPlantPinStep.kt`, `AddPlantReviewStep.kt`, `AddPlantViewModel.kt`
   - `ui/schedule/`: `AddTaskDialog.kt`, `ReminderSettingsSheet.kt`, `ScheduleScreen.kt`, `ScheduleViewModel.kt`
-  - `ui/shed/`: `ShedScreen.kt`, `ShedViewModel.kt` | `ui/splash/`: `BotanicalSplashScreen.kt`
+  - `ui/shed/`: `ShedItemEditorDialog.kt`, `ShedScreen.kt`, `ShedViewModel.kt` | `ui/splash/`: `BotanicalSplashScreen.kt`
   - `ui/theme/`: `Color.kt`, `Theme.kt`, `Type.kt`
 - `debug/` & `release/`: `AppCheckInstaller.kt` (Debug vs. Play Integrity App Check)
 - `test/`:
@@ -61,7 +61,7 @@
 
 ## `domain/` (pure Kotlin, zero `android.*` imports)
 - `SecurityUtils.kt`: `PayloadTooLargeException : IOException`, `object SecurityUtils` (`MAX_TILE_BYTES`, `MAX_NOMINATIM_BYTES`, `MAX_INLINE_IMAGE_BYTES`, `MAX_TILE_DIMENSION_PX`, `MAX_INLINE_IMAGE_DIMENSION_PX`, `MAX_SOURCE_IMAGE_DIMENSION_PX`, `MAX_SOURCE_IMAGE_PIXELS`, `MAX_FILE_PREFIX_LENGTH`, `redactSensitiveUrlParams`, `readBoundedBytes`, `isValidImageDimensions`, `sanitizeFilePrefix`)
-- `TaskScheduleCalculator.kt`: `MIN_INTERVAL_DAYS = 1`, `MAX_INTERVAL_DAYS = 365`, `startOfDayEpochMillis`, `endOfDayEpochMillis`, `toLocalDate`, `computeInitialDueAt`, `computeNextDueAfterCompletion`, `nextSeasonalDate`, `computeSnoozedDueAt`, `formatRecurrenceSummary`
+- `TaskScheduleCalculator.kt`: `MIN_INTERVAL_DAYS = 1`, `MAX_INTERVAL_DAYS = 365`, `seasonForMonth`, `startOfDayEpochMillis`, `endOfDayEpochMillis`, `toLocalDate`, `computeInitialDueAt`, `computeNextDueAfterCompletion`, `nextSeasonalDate`, `computeSnoozedDueAt`, `formatRecurrenceSummary`
 - `ScheduleOrganizer.kt`: `enum class ScheduleBucket { OVERDUE, DUE_SOON, UPCOMING }`, `GroupedSchedule(overdue, dueSoon, upcoming)`, `ReminderSummary(totalCount, overdueCount, propertyLines, headline, body)`, `object ScheduleOrganizer` (`classifyBucket`, `groupTasks`, `buildReminderSummary`, `computeInitialDelayMillis`)
 
 ## `notifications/`
@@ -69,6 +69,6 @@
 - `class GardenReminderWorker(appContext, params) : CoroutineWorker`: `WORK_NAME`, `scheduleDaily(context, hour, minute)`, `cancel(context)`
 
 ## `ui/` Key Components & Schedule Feature
-- `BotanicalComponents.kt`: `JournalCard(...)`, `DockNavItem`, `FloatingBottomDock(...)`, `BotanicalIllustration { TERRACOTTA_POT, GARDEN_TOOLS, BOTANICAL_SPRIG }`, `BotanicalEmptyState(...)`, `InlineErrorBanner(...)`
-- `PhotoCaptureLaunchers.kt`: `PhotoCaptureLaunchers` (`launchCamera()`, `launchGallery()`), `rememberPhotoCaptureLaunchers(filePrefix, onImageSelected)` (`FileProvider` temp files under `CAMERA_CACHE_DIR`)
+- `BotanicalComponents.kt`: `JournalCard(...)`, `DockNavItem`, `FloatingBottomDock(...)`, `BotanicalIllustration { TERRACOTTA_POT, GARDEN_TOOLS, BOTANICAL_SPRIG }`, `BotanicalEmptyState(...)`, `InlineErrorBanner(...)`, `BotanicalBadgePill(...)`, `SHORT_DATE_PATTERN`, `rememberShortDateFormatter()`
+- `PhotoCaptureLaunchers.kt`: `PhotoCaptureLaunchers` (`launchCamera()`, `launchGallery()`), `rememberPhotoCaptureLaunchers(filePrefix, onImageSelected)`, `PhotoSourceDialog(...)`
 - `ui/schedule/`: `ScheduleViewModel` (+ `factory(appContainer)`, `PlantChoice`, `ScheduleUiState`, `uiState`, filter/done/snooze/delete/create/settings/snackbar actions), `ScheduleScreen`, `ScheduleScreenContent`, `ReminderSettingsSheet` (`POST_NOTIFICATIONS` on API 33+), `AddTaskDialog`

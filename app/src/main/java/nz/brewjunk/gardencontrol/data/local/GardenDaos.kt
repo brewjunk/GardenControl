@@ -16,84 +16,84 @@ import nz.brewjunk.gardencontrol.data.model.ShedCategory
 import nz.brewjunk.gardencontrol.data.model.StockStatus
 
 data class PlantWithDueCount(
-    @Embedded val plant: PlantEntity,
-    val ownerDueTaskCount: Int,
-    val primaryPhotoPath: String?,
+  @Embedded val plant: PlantEntity,
+  val ownerDueTaskCount: Int,
+  val primaryPhotoPath: String?,
 )
 
 data class PlantDetailRecord(
-    @Embedded val plant: PlantEntity,
-    @Relation(
-        parentColumn = "id",
-        entityColumn = "plantId",
-    )
-    val photos: List<PlantPhotoEntity>,
-    @Relation(
-        parentColumn = "id",
-        entityColumn = "plantId",
-    )
-    val tasks: List<CareTaskEntity>,
-    @Relation(
-        parentColumn = "id",
-        entityColumn = "plantId",
-    )
-    val logs: List<CareLogEntity>,
+  @Embedded val plant: PlantEntity,
+  @Relation(
+    parentColumn = "id",
+    entityColumn = "plantId",
+  )
+  val photos: List<PlantPhotoEntity>,
+  @Relation(
+    parentColumn = "id",
+    entityColumn = "plantId",
+  )
+  val tasks: List<CareTaskEntity>,
+  @Relation(
+    parentColumn = "id",
+    entityColumn = "plantId",
+  )
+  val logs: List<CareLogEntity>,
 )
 
 data class ScheduleTaskItem(
-    @Embedded val task: CareTaskEntity,
-    val plantCommonName: String,
-    val plantNickname: String?,
-    val propertyName: String,
-    val recommendedShedItemName: String?,
+  @Embedded val task: CareTaskEntity,
+  val plantCommonName: String,
+  val plantNickname: String?,
+  val propertyName: String,
+  val recommendedShedItemName: String?,
 )
 
 @Dao
 interface PropertyDao {
-    @Query("SELECT * FROM properties ORDER BY createdAt ASC")
-    fun observeAll(): Flow<List<PropertyEntity>>
+  @Query("SELECT * FROM properties ORDER BY createdAt ASC")
+  fun observeAll(): Flow<List<PropertyEntity>>
 
-    @Query("SELECT * FROM properties WHERE id = :id")
-    fun observeById(id: Long): Flow<PropertyEntity?>
+  @Query("SELECT * FROM properties WHERE id = :id")
+  fun observeById(id: Long): Flow<PropertyEntity?>
 
-    @Query("SELECT * FROM properties WHERE id = :id")
-    suspend fun getById(id: Long): PropertyEntity?
+  @Query("SELECT * FROM properties WHERE id = :id")
+  suspend fun getById(id: Long): PropertyEntity?
 
-    @Query("SELECT * FROM properties ORDER BY createdAt ASC")
-    suspend fun getAll(): List<PropertyEntity>
+  @Query("SELECT * FROM properties ORDER BY createdAt ASC")
+  suspend fun getAll(): List<PropertyEntity>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insert(property: PropertyEntity): Long
+  @Insert(onConflict = OnConflictStrategy.REPLACE)
+  suspend fun insert(property: PropertyEntity): Long
 
-    @Update
-    suspend fun update(property: PropertyEntity)
+  @Update
+  suspend fun update(property: PropertyEntity)
 
-    @Delete
-    suspend fun delete(property: PropertyEntity)
+  @Delete
+  suspend fun delete(property: PropertyEntity)
 
-    @Query("DELETE FROM properties WHERE id = :id")
-    suspend fun deleteById(id: Long)
+  @Query("DELETE FROM properties WHERE id = :id")
+  suspend fun deleteById(id: Long)
 }
 
 @Dao
 interface GardenZoneDao {
-    @Query("SELECT * FROM garden_zones WHERE propertyId = :propertyId ORDER BY name ASC")
-    fun observeByProperty(propertyId: Long): Flow<List<GardenZoneEntity>>
+  @Query("SELECT * FROM garden_zones WHERE propertyId = :propertyId ORDER BY name ASC")
+  fun observeByProperty(propertyId: Long): Flow<List<GardenZoneEntity>>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insert(zone: GardenZoneEntity): Long
+  @Insert(onConflict = OnConflictStrategy.REPLACE)
+  suspend fun insert(zone: GardenZoneEntity): Long
 
-    @Update
-    suspend fun update(zone: GardenZoneEntity)
+  @Update
+  suspend fun update(zone: GardenZoneEntity)
 
-    @Delete
-    suspend fun delete(zone: GardenZoneEntity)
+  @Delete
+  suspend fun delete(zone: GardenZoneEntity)
 }
 
 @Dao
 interface PlantDao {
-    @Query(
-        """
+  @Query(
+    """
         SELECT p.*,
             (
                 SELECT COUNT(*)
@@ -115,77 +115,77 @@ interface PlantDao {
           AND p.status != :excludedStatus
         ORDER BY p.commonName ASC
         """,
-    )
-    fun observePlantsWithDueCounts(
-        propertyId: Long,
-        dueBeforeEpochMillis: Long,
-        ownerHandledBy: HandledBy = HandledBy.OWNER,
-        excludedStatus: PlantStatus = PlantStatus.REMOVED,
-    ): Flow<List<PlantWithDueCount>>
+  )
+  fun observePlantsWithDueCounts(
+    propertyId: Long,
+    dueBeforeEpochMillis: Long,
+    ownerHandledBy: HandledBy = HandledBy.OWNER,
+    excludedStatus: PlantStatus = PlantStatus.REMOVED,
+  ): Flow<List<PlantWithDueCount>>
 
-    @Transaction
-    @Query("SELECT * FROM plants WHERE id = :plantId")
-    fun observePlantDetail(plantId: Long): Flow<PlantDetailRecord?>
+  @Transaction
+  @Query("SELECT * FROM plants WHERE id = :plantId")
+  fun observePlantDetail(plantId: Long): Flow<PlantDetailRecord?>
 
-    @Transaction
-    @Query("SELECT * FROM plants WHERE id = :plantId")
-    suspend fun getPlantDetail(plantId: Long): PlantDetailRecord?
+  @Transaction
+  @Query("SELECT * FROM plants WHERE id = :plantId")
+  suspend fun getPlantDetail(plantId: Long): PlantDetailRecord?
 
-    @Query("SELECT * FROM plants WHERE id = :plantId")
-    suspend fun getById(plantId: Long): PlantEntity?
+  @Query("SELECT * FROM plants WHERE id = :plantId")
+  suspend fun getById(plantId: Long): PlantEntity?
 
-    @Query("SELECT filePath FROM plant_photos WHERE plantId = :plantId")
-    suspend fun getPhotoPathsForPlant(plantId: Long): List<String>
+  @Query("SELECT filePath FROM plant_photos WHERE plantId = :plantId")
+  suspend fun getPhotoPathsForPlant(plantId: Long): List<String>
 
-    @Query("SELECT photoPath FROM care_logs WHERE plantId = :plantId AND photoPath IS NOT NULL")
-    suspend fun getLogPhotoPathsForPlant(plantId: Long): List<String>
+  @Query("SELECT photoPath FROM care_logs WHERE plantId = :plantId AND photoPath IS NOT NULL")
+  suspend fun getLogPhotoPathsForPlant(plantId: Long): List<String>
 
-    @Query(
-        """
+  @Query(
+    """
         SELECT filePath FROM plant_photos
         WHERE plantId IN (SELECT id FROM plants WHERE propertyId = :propertyId)
         """,
-    )
-    suspend fun getPhotoPathsForProperty(propertyId: Long): List<String>
+  )
+  suspend fun getPhotoPathsForProperty(propertyId: Long): List<String>
 
-    @Query(
-        """
+  @Query(
+    """
         SELECT photoPath FROM care_logs
         WHERE photoPath IS NOT NULL
           AND plantId IN (SELECT id FROM plants WHERE propertyId = :propertyId)
         """,
-    )
-    suspend fun getLogPhotoPathsForProperty(propertyId: Long): List<String>
+  )
+  suspend fun getLogPhotoPathsForProperty(propertyId: Long): List<String>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insert(plant: PlantEntity): Long
+  @Insert(onConflict = OnConflictStrategy.REPLACE)
+  suspend fun insert(plant: PlantEntity): Long
 
-    @Update
-    suspend fun update(plant: PlantEntity)
+  @Update
+  suspend fun update(plant: PlantEntity)
 
-    @Query("UPDATE plants SET mapX = :mapX, mapY = :mapY, updatedAt = :updatedAt WHERE id = :plantId")
-    suspend fun updatePosition(plantId: Long, mapX: Float, mapY: Float, updatedAt: Long)
+  @Query("UPDATE plants SET mapX = :mapX, mapY = :mapY, updatedAt = :updatedAt WHERE id = :plantId")
+  suspend fun updatePosition(plantId: Long, mapX: Float, mapY: Float, updatedAt: Long)
 
-    @Query("DELETE FROM plants WHERE id = :plantId")
-    suspend fun deleteById(plantId: Long)
+  @Query("DELETE FROM plants WHERE id = :plantId")
+  suspend fun deleteById(plantId: Long)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertPhoto(photo: PlantPhotoEntity): Long
+  @Insert(onConflict = OnConflictStrategy.REPLACE)
+  suspend fun insertPhoto(photo: PlantPhotoEntity): Long
 
-    @Query("UPDATE plant_photos SET isPrimary = 0 WHERE plantId = :plantId")
-    suspend fun clearPrimaryPhotos(plantId: Long)
+  @Query("UPDATE plant_photos SET isPrimary = 0 WHERE plantId = :plantId")
+  suspend fun clearPrimaryPhotos(plantId: Long)
 
-    @Query("SELECT * FROM plant_photos WHERE id = :photoId")
-    suspend fun getPhotoById(photoId: Long): PlantPhotoEntity?
+  @Query("SELECT * FROM plant_photos WHERE id = :photoId")
+  suspend fun getPhotoById(photoId: Long): PlantPhotoEntity?
 
-    @Query("DELETE FROM plant_photos WHERE id = :photoId")
-    suspend fun deletePhotoById(photoId: Long)
+  @Query("DELETE FROM plant_photos WHERE id = :photoId")
+  suspend fun deletePhotoById(photoId: Long)
 }
 
 @Dao
 interface ShedItemDao {
-    @Query(
-        """
+  @Query(
+    """
         SELECT * FROM shed_items
         WHERE (:category IS NULL OR category = :category)
         ORDER BY
@@ -196,34 +196,34 @@ interface ShedItemDao {
             END ASC,
             name ASC
         """,
-    )
-    fun observeItems(category: ShedCategory? = null): Flow<List<ShedItemEntity>>
+  )
+  fun observeItems(category: ShedCategory? = null): Flow<List<ShedItemEntity>>
 
-    @Query("SELECT * FROM shed_items WHERE stockStatus IN (:statuses) ORDER BY name ASC")
-    suspend fun getByStockStatuses(
-        statuses: List<StockStatus> = listOf(StockStatus.IN_STOCK, StockStatus.LOW),
-    ): List<ShedItemEntity>
+  @Query("SELECT * FROM shed_items WHERE stockStatus IN (:statuses) ORDER BY name ASC")
+  suspend fun getByStockStatuses(
+    statuses: List<StockStatus> = listOf(StockStatus.IN_STOCK, StockStatus.LOW),
+  ): List<ShedItemEntity>
 
-    @Query("SELECT * FROM shed_items WHERE id = :id")
-    suspend fun getById(id: Long): ShedItemEntity?
+  @Query("SELECT * FROM shed_items WHERE id = :id")
+  suspend fun getById(id: Long): ShedItemEntity?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insert(item: ShedItemEntity): Long
+  @Insert(onConflict = OnConflictStrategy.REPLACE)
+  suspend fun insert(item: ShedItemEntity): Long
 
-    @Update
-    suspend fun update(item: ShedItemEntity)
+  @Update
+  suspend fun update(item: ShedItemEntity)
 
-    @Query("UPDATE shed_items SET stockStatus = :status, updatedAt = :updatedAt WHERE id = :id")
-    suspend fun updateStockStatus(id: Long, status: StockStatus, updatedAt: Long)
+  @Query("UPDATE shed_items SET stockStatus = :status, updatedAt = :updatedAt WHERE id = :id")
+  suspend fun updateStockStatus(id: Long, status: StockStatus, updatedAt: Long)
 
-    @Query("DELETE FROM shed_items WHERE id = :id")
-    suspend fun deleteById(id: Long)
+  @Query("DELETE FROM shed_items WHERE id = :id")
+  suspend fun deleteById(id: Long)
 }
 
 @Dao
 interface CareTaskDao {
-    @Query(
-        """
+  @Query(
+    """
         SELECT t.*,
                p.commonName AS plantCommonName,
                p.nickname AS plantNickname,
@@ -239,16 +239,16 @@ interface CareTaskDao {
           AND (:includeTenant = 1 OR t.handledBy = :ownerHandledBy)
         ORDER BY t.nextDueAt ASC
         """,
-    )
-    fun observeSchedule(
-        propertyId: Long? = null,
-        includeTenant: Boolean = true,
-        ownerHandledBy: HandledBy = HandledBy.OWNER,
-        excludedStatus: PlantStatus = PlantStatus.REMOVED,
-    ): Flow<List<ScheduleTaskItem>>
+  )
+  fun observeSchedule(
+    propertyId: Long? = null,
+    includeTenant: Boolean = true,
+    ownerHandledBy: HandledBy = HandledBy.OWNER,
+    excludedStatus: PlantStatus = PlantStatus.REMOVED,
+  ): Flow<List<ScheduleTaskItem>>
 
-    @Query(
-        """
+  @Query(
+    """
         SELECT t.*,
                p.commonName AS plantCommonName,
                p.nickname AS plantNickname,
@@ -264,37 +264,37 @@ interface CareTaskDao {
           AND t.nextDueAt <= :dueBeforeEpochMillis
         ORDER BY t.propertyId ASC, t.nextDueAt ASC
         """,
-    )
-    suspend fun getDueOwnerTasks(
-        dueBeforeEpochMillis: Long,
-        ownerHandledBy: HandledBy = HandledBy.OWNER,
-        excludedStatus: PlantStatus = PlantStatus.REMOVED,
-    ): List<ScheduleTaskItem>
+  )
+  suspend fun getDueOwnerTasks(
+    dueBeforeEpochMillis: Long,
+    ownerHandledBy: HandledBy = HandledBy.OWNER,
+    excludedStatus: PlantStatus = PlantStatus.REMOVED,
+  ): List<ScheduleTaskItem>
 
-    @Query("SELECT * FROM care_tasks WHERE id = :taskId")
-    suspend fun getById(taskId: Long): CareTaskEntity?
+  @Query("SELECT * FROM care_tasks WHERE id = :taskId")
+  suspend fun getById(taskId: Long): CareTaskEntity?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insert(task: CareTaskEntity): Long
+  @Insert(onConflict = OnConflictStrategy.REPLACE)
+  suspend fun insert(task: CareTaskEntity): Long
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertAll(tasks: List<CareTaskEntity>): List<Long>
+  @Insert(onConflict = OnConflictStrategy.REPLACE)
+  suspend fun insertAll(tasks: List<CareTaskEntity>): List<Long>
 
-    @Update
-    suspend fun update(task: CareTaskEntity)
+  @Update
+  suspend fun update(task: CareTaskEntity)
 
-    @Query("DELETE FROM care_tasks WHERE id = :taskId")
-    suspend fun deleteById(taskId: Long)
+  @Query("DELETE FROM care_tasks WHERE id = :taskId")
+  suspend fun deleteById(taskId: Long)
 }
 
 @Dao
 interface CareLogDao {
-    @Query("SELECT * FROM care_logs WHERE plantId = :plantId ORDER BY loggedAt DESC")
-    fun observeForPlant(plantId: Long): Flow<List<CareLogEntity>>
+  @Query("SELECT * FROM care_logs WHERE plantId = :plantId ORDER BY loggedAt DESC")
+  fun observeForPlant(plantId: Long): Flow<List<CareLogEntity>>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insert(log: CareLogEntity): Long
+  @Insert(onConflict = OnConflictStrategy.REPLACE)
+  suspend fun insert(log: CareLogEntity): Long
 
-    @Query("DELETE FROM care_logs WHERE id = :logId")
-    suspend fun deleteById(logId: Long)
+  @Query("DELETE FROM care_logs WHERE id = :logId")
+  suspend fun deleteById(logId: Long)
 }

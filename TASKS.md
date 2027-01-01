@@ -85,3 +85,7 @@ Work through **one phase (or 1–2 tasks) at a time**. Run `.\gradlew.bat assemb
 \- [x] **8.2** Verify all `@Preview` composables compile and render cleanly.
 
 \- [x] **8.3** Run final full verification: `.\gradlew.bat assembleDebug testDebugUnitTest`.
+
+## Maintenance
+
+- [x] ~~Style & Hygiene Sweep (Audit Tiers 1–3, previews, unused imports, wrapper cleanup, and 2-space Kotlin indentation + `.editorconfig`)~~
