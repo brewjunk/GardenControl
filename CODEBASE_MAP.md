@@ -11,7 +11,7 @@
   - `domain/`: `MapCoordinateTransform.kt`, `ScheduleOrganizer.kt`, `SecurityUtils.kt`, `ShedItemMatcher.kt`, `SplashTiming.kt`, `TaskScheduleCalculator.kt`, `TileMath.kt`
   - `domain/SecurityUtils.kt`: `class PayloadTooLargeException(message: String) : IOException`, `object SecurityUtils` (`MAX_TILE_BYTES`, `MAX_NOMINATIM_BYTES`, `MAX_INLINE_IMAGE_BYTES`, `MAX_TILE_DIMENSION_PX`, `MAX_INLINE_IMAGE_DIMENSION_PX`, `MAX_SOURCE_IMAGE_PIXELS`, `MAX_FILE_PREFIX_LENGTH`, `redactSensitiveUrlParams`, `readBoundedBytes`, `isValidImageDimensions`, `sanitizeFilePrefix`) — pure Kotlin, zero `android.*` imports.
 - `notifications/`: `GardenReminderWorker.kt`, `NotificationHelper.kt`
-  - `ui/components/`: `BotanicalComponents.kt`
+  - `ui/components/`: `BotanicalComponents.kt`, `PhotoCaptureLaunchers.kt`
   - `ui/map/`: `AerialFinderSheet.kt`, `MapScreen.kt`, `MapViewModel.kt`, `PlantDetailSheet.kt`, `PlantMarkerCanvas.kt`, `PropertyEditorSheet.kt`, `PropertyMapCanvas.kt`
   - `ui/navigation/`: `GardenNav.kt`
   - `ui/plant/`: `AddPlantFlowScreen.kt`, `AddPlantViewModel.kt`
@@ -99,6 +99,7 @@
   - `computeNextDueAfterCompletion(recurrenceType: RecurrenceType, intervalDays: Int? = null, activeMonths: Collection<Int> = emptyList(), completionDate: LocalDate = LocalDate.now(), zoneId: ZoneId = ZoneId.systemDefault()): Long?`
   - `nextSeasonalDate(fromDate: LocalDate, activeMonths: Collection<Int>, includeCurrentMonth: Boolean): LocalDate?`
   - `computeSnoozedDueAt(currentDueAt: Long, days: Int, referenceDate: LocalDate = LocalDate.now(), zoneId: ZoneId = ZoneId.systemDefault()): Long`
+  - `formatRecurrenceSummary(recurrenceType: RecurrenceType, intervalDays: Int? = null, activeMonths: Collection<Int> = emptyList(), compact: Boolean = false): String`
 
 ## `ui/components/BotanicalComponents.kt`
 - `@Composable fun JournalCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, accentColor: Color? = null, containerColor: Color = LocalBotanicalColors.current.paperCard, borderColor: Color = LocalBotanicalColors.current.inkBorder, cornerRadius: Dp = 20.dp, tonalElevation: Dp = 0.dp, shadowElevation: Dp = 1.dp, content: @Composable ColumnScope.() -> Unit)`
@@ -106,6 +107,10 @@
 - `@Composable fun FloatingBottomDock(items: List<DockNavItem>, selectedIndex: Int, onSelectIndex: (Int) -> Unit, modifier: Modifier = Modifier)`
 - `enum class BotanicalIllustration { TERRACOTTA_POT, GARDEN_TOOLS, BOTANICAL_SPRIG }`
 - `@Composable fun BotanicalEmptyState(illustration: BotanicalIllustration, title: String, subtitle: String, modifier: Modifier = Modifier, primaryAction: (@Composable () -> Unit)? = null, secondaryAction: (@Composable () -> Unit)? = null)`
+
+## `ui/components/PhotoCaptureLaunchers.kt`
+- `class PhotoCaptureLaunchers`: `launchCamera()`, `launchGallery()`
+- `@Composable fun rememberPhotoCaptureLaunchers(filePrefix: String, onImageSelected: (uri: Uri, tempCacheFilePath: String?) -> Unit): PhotoCaptureLaunchers` (manages `rememberSaveable` pending camera URI/path, `FileProvider` temp files under `LocalImageStore.CAMERA_CACHE_DIR`, and temp-file cleanup on cancel/failure)
 
 ## `domain/ScheduleOrganizer.kt`
 - `enum class ScheduleBucket { OVERDUE, DUE_SOON, UPCOMING }`

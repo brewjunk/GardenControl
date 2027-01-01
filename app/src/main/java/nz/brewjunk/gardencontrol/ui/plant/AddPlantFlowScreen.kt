@@ -1,12 +1,7 @@
 package nz.brewjunk.gardencontrol.ui.plant
 
-import android.content.Context
 import android.content.res.Configuration
-import android.net.Uri
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -82,7 +77,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -90,7 +84,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -98,8 +91,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
-import androidx.core.net.toUri
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import nz.brewjunk.gardencontrol.data.local.PropertyEntity
@@ -114,9 +105,11 @@ import nz.brewjunk.gardencontrol.data.model.StockStatus
 import nz.brewjunk.gardencontrol.data.model.TaskType
 import nz.brewjunk.gardencontrol.di.AppContainer
 import nz.brewjunk.gardencontrol.domain.NormalizedMapPoint
+import nz.brewjunk.gardencontrol.domain.TaskScheduleCalculator
 import nz.brewjunk.gardencontrol.ui.components.BotanicalEmptyState
 import nz.brewjunk.gardencontrol.ui.components.BotanicalIllustration
 import nz.brewjunk.gardencontrol.ui.components.JournalCard
+import nz.brewjunk.gardencontrol.ui.components.rememberPhotoCaptureLaunchers
 import nz.brewjunk.gardencontrol.ui.map.MapPlantMarker
 import nz.brewjunk.gardencontrol.ui.map.MockCartoonGardenCanvas
 import nz.brewjunk.gardencontrol.ui.map.PlantMarkerCanvas
@@ -127,7 +120,6 @@ import nz.brewjunk.gardencontrol.ui.theme.GardenControlTheme
 import nz.brewjunk.gardencontrol.ui.theme.LocalBotanicalColors
 import java.io.File
 import java.util.Locale
-import java.util.UUID
 import kotlin.math.roundToInt
 
 private val CuratedPrimarySwatches = listOf(
@@ -138,11 +130,6 @@ private val CuratedPrimarySwatches = listOf(
 private val CuratedAccentSwatches = listOf(
     "#FDD835", "#FFB300", "#EF5350", "#F48FB1",
     "#81C784", "#D84315", "#FFCA28", "#EDE6D6",
-)
-
-private val ShortMonthNames = listOf(
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 )
 
 @Composable
@@ -158,31 +145,8 @@ fun AddPlantFlowScreen(
         factory = AddPlantViewModel.factory(appContainer, propertyId),
     )
     val uiState by viewModel.uiState.collectAsState()
-    val context = LocalContext.current
-
-    var pendingCameraUriString by rememberSaveable { mutableStateOf<String?>(null) }
-    var pendingCameraFilePath by rememberSaveable { mutableStateOf<String?>(null) }
-
-    val galleryLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia(),
-    ) { uri ->
-        if (uri != null) {
-            viewModel.onPhotoSelected(uri)
-        }
-    }
-
-    val cameraLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.TakePicture(),
-    ) { captured ->
-        val uri = pendingCameraUriString?.toUri()
-        val tempPath = pendingCameraFilePath
-        pendingCameraUriString = null
-        pendingCameraFilePath = null
-        if (captured && uri != null) {
-            viewModel.onPhotoSelected(uri, tempCacheFilePath = tempPath)
-        } else if (tempPath != null) {
-            File(tempPath).delete()
-        }
+    val photoLaunchers = rememberPhotoCaptureLaunchers(filePrefix = "plant_capture") { uri, tempPath ->
+        viewModel.onPhotoSelected(uri, tempCacheFilePath = tempPath)
     }
 
     LaunchedEffect(uiState.savedPlantId) {
@@ -204,17 +168,8 @@ fun AddPlantFlowScreen(
             }
         },
         onCloseClick = onClose,
-        onTakePhotoClick = {
-            val (uri, file) = createTempPlantCameraUri(context)
-            pendingCameraUriString = uri.toString()
-            pendingCameraFilePath = file.absolutePath
-            cameraLauncher.launch(uri)
-        },
-        onPickPhotoClick = {
-            galleryLauncher.launch(
-                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-            )
-        },
+        onTakePhotoClick = photoLaunchers::launchCamera,
+        onPickPhotoClick = photoLaunchers::launchGallery,
         onProceedToPin = viewModel::proceedToPinOnMap,
         onPlacePin = viewModel::placePin,
         onTogglePeekSatellite = viewModel::togglePeekSatellite,
@@ -1536,7 +1491,7 @@ private fun EditableCareTaskCard(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
-                            text = formatRecurrenceSummary(
+                            text = TaskScheduleCalculator.formatRecurrenceSummary(
                                 recurrenceType = task.recurrenceType,
                                 intervalDays = task.intervalDays,
                                 activeMonths = task.activeMonths,
@@ -1712,34 +1667,6 @@ private fun EditableCareTaskCard(
             }
         }
     }
-}
-
-internal fun formatRecurrenceSummary(
-    recurrenceType: RecurrenceType,
-    intervalDays: Int?,
-    activeMonths: List<Int>,
-): String = when (recurrenceType) {
-    RecurrenceType.INTERVAL_DAYS -> "Every ${intervalDays ?: 14} days"
-    RecurrenceType.SEASONAL_MONTHS -> {
-        val monthLabels = activeMonths
-            .filter { it in 1..12 }
-            .distinct()
-            .sorted()
-            .map { ShortMonthNames[it - 1] }
-        if (monthLabels.isEmpty()) "Seasonal" else "Months: ${monthLabels.joinToString(", ")}"
-    }
-    RecurrenceType.ONE_OFF -> "One-off"
-}
-
-private fun createTempPlantCameraUri(context: Context): Pair<Uri, File> {
-    val cameraDir = File(context.cacheDir, "camera").apply { mkdirs() }
-    val photoFile = File(cameraDir, "plant_capture_${UUID.randomUUID()}.jpg")
-    val uri = FileProvider.getUriForFile(
-        context,
-        "${context.packageName}.fileprovider",
-        photoFile,
-    )
-    return uri to photoFile
 }
 
 private val PreviewProperty = PropertyEntity(

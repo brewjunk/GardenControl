@@ -13,6 +13,43 @@ object TaskScheduleCalculator {
     private const val DEFAULT_INTERVAL_DAYS = 14
     const val MIN_INTERVAL_DAYS = 1
     const val MAX_INTERVAL_DAYS = 365
+    private val SHORT_MONTH_NAMES = listOf(
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    )
+
+    /**
+     * Formats a care task recurrence rule into a human-readable summary label.
+     * When [compact] is true, interval tasks render as e.g. `"Every 14d"`.
+     */
+    fun formatRecurrenceSummary(
+        recurrenceType: RecurrenceType,
+        intervalDays: Int? = null,
+        activeMonths: Collection<Int> = emptyList(),
+        compact: Boolean = false,
+    ): String = when (recurrenceType) {
+        RecurrenceType.ONE_OFF -> "One-off"
+        RecurrenceType.INTERVAL_DAYS -> {
+            val safeDays = (intervalDays ?: DEFAULT_INTERVAL_DAYS)
+                .coerceIn(MIN_INTERVAL_DAYS, MAX_INTERVAL_DAYS)
+            if (compact) {
+                "Every ${safeDays}d"
+            } else {
+                "Every $safeDays ${if (safeDays == 1) "day" else "days"}"
+            }
+        }
+        RecurrenceType.SEASONAL_MONTHS -> {
+            val months = activeMonths
+                .filter { it in 1..12 }
+                .distinct()
+                .sorted()
+            if (months.isEmpty()) {
+                "Seasonal"
+            } else {
+                months.joinToString(", ") { SHORT_MONTH_NAMES[it - 1] }
+            }
+        }
+    }
 
     fun startOfDayEpochMillis(date: LocalDate, zoneId: ZoneId = ZoneId.systemDefault()): Long =
         date.atStartOfDay(zoneId).toInstant().toEpochMilli()

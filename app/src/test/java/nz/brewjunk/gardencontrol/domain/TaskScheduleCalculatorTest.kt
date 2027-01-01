@@ -191,4 +191,62 @@ class TaskScheduleCalculatorTest {
             TaskScheduleCalculator.toLocalDate(nextDue!!, utc),
         )
     }
+
+    @Test
+    fun formatRecurrenceSummary_oneOff() {
+        assertEquals(
+            "One-off",
+            TaskScheduleCalculator.formatRecurrenceSummary(RecurrenceType.ONE_OFF),
+        )
+        assertEquals(
+            "One-off",
+            TaskScheduleCalculator.formatRecurrenceSummary(RecurrenceType.ONE_OFF, compact = true),
+        )
+    }
+
+    @Test
+    fun formatRecurrenceSummary_intervalDays_standardAndCompact() {
+        assertEquals(
+            "Every 14 days",
+            TaskScheduleCalculator.formatRecurrenceSummary(RecurrenceType.INTERVAL_DAYS, intervalDays = null),
+        )
+        assertEquals(
+            "Every 1 day",
+            TaskScheduleCalculator.formatRecurrenceSummary(RecurrenceType.INTERVAL_DAYS, intervalDays = 1),
+        )
+        assertEquals(
+            "Every 1 day",
+            TaskScheduleCalculator.formatRecurrenceSummary(RecurrenceType.INTERVAL_DAYS, intervalDays = 0),
+        )
+        assertEquals(
+            "Every 14d",
+            TaskScheduleCalculator.formatRecurrenceSummary(
+                recurrenceType = RecurrenceType.INTERVAL_DAYS,
+                intervalDays = 14,
+                compact = true,
+            ),
+        )
+    }
+
+    @Test
+    fun formatRecurrenceSummary_seasonalMonths_sortsDedupesAndHandlesEmpty() {
+        assertEquals(
+            "Jan, Feb, Dec",
+            TaskScheduleCalculator.formatRecurrenceSummary(
+                recurrenceType = RecurrenceType.SEASONAL_MONTHS,
+                activeMonths = listOf(12, 2, 1, 2, 0, 13),
+            ),
+        )
+        assertEquals(
+            "Seasonal",
+            TaskScheduleCalculator.formatRecurrenceSummary(
+                recurrenceType = RecurrenceType.SEASONAL_MONTHS,
+                activeMonths = listOf(0, 13),
+            ),
+        )
+        assertEquals(
+            "Seasonal",
+            TaskScheduleCalculator.formatRecurrenceSummary(RecurrenceType.SEASONAL_MONTHS),
+        )
+    }
 }

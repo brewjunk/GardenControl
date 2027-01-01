@@ -1,11 +1,6 @@
 package nz.brewjunk.gardencontrol.ui.shed
 
-import android.content.Context
 import android.content.res.Configuration
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -81,7 +76,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
@@ -89,8 +83,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.core.content.FileProvider
-import androidx.core.net.toUri
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import nz.brewjunk.gardencontrol.data.local.ShedItemEntity
@@ -100,10 +92,10 @@ import nz.brewjunk.gardencontrol.di.AppContainer
 import nz.brewjunk.gardencontrol.ui.components.BotanicalEmptyState
 import nz.brewjunk.gardencontrol.ui.components.BotanicalIllustration
 import nz.brewjunk.gardencontrol.ui.components.JournalCard
+import nz.brewjunk.gardencontrol.ui.components.rememberPhotoCaptureLaunchers
 import nz.brewjunk.gardencontrol.ui.theme.GardenControlTheme
 import nz.brewjunk.gardencontrol.ui.theme.LocalBotanicalColors
 import java.io.File
-import java.util.UUID
 
 @Composable
 fun ShedScreen(
@@ -112,32 +104,10 @@ fun ShedScreen(
 ) {
     val viewModel: ShedViewModel = viewModel(factory = ShedViewModel.factory(appContainer))
     val uiState by viewModel.uiState.collectAsState()
-    val context = LocalContext.current
 
     var showPhotoSourceDialog by rememberSaveable { mutableStateOf(false) }
-    var pendingCameraUriString by rememberSaveable { mutableStateOf<String?>(null) }
-    var pendingCameraFilePath by rememberSaveable { mutableStateOf<String?>(null) }
-
-    val galleryLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia(),
-    ) { uri ->
-        if (uri != null) {
-            viewModel.scanLabelFromUri(uri)
-        }
-    }
-
-    val cameraLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.TakePicture(),
-    ) { captured ->
-        val uri = pendingCameraUriString?.toUri()
-        val tempPath = pendingCameraFilePath
-        pendingCameraUriString = null
-        pendingCameraFilePath = null
-        if (captured && uri != null) {
-            viewModel.scanLabelFromUri(uri, tempCacheFilePath = tempPath)
-        } else if (tempPath != null) {
-            File(tempPath).delete()
-        }
+    val photoLaunchers = rememberPhotoCaptureLaunchers(filePrefix = "shed_scan") { uri, tempPath ->
+        viewModel.scanLabelFromUri(uri, tempCacheFilePath = tempPath)
     }
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -166,16 +136,11 @@ fun ShedScreen(
             onDismiss = { showPhotoSourceDialog = false },
             onTakePhoto = {
                 showPhotoSourceDialog = false
-                val (uri, file) = createTempCameraUri(context)
-                pendingCameraUriString = uri.toString()
-                pendingCameraFilePath = file.absolutePath
-                cameraLauncher.launch(uri)
+                photoLaunchers.launchCamera()
             },
             onPickGallery = {
                 showPhotoSourceDialog = false
-                galleryLauncher.launch(
-                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-                )
+                photoLaunchers.launchGallery()
             },
         )
     }
@@ -1003,17 +968,6 @@ private fun ShedCategory.icon(): ImageVector = when (this) {
     ShedCategory.SOIL_MULCH -> Icons.Outlined.Grass
     ShedCategory.TOOL -> Icons.Outlined.Handyman
     ShedCategory.OTHER -> Icons.Outlined.Category
-}
-
-private fun createTempCameraUri(context: Context): Pair<Uri, File> {
-    val cameraDir = File(context.cacheDir, "camera").apply { mkdirs() }
-    val photoFile = File(cameraDir, "shed_scan_${UUID.randomUUID()}.jpg")
-    val uri = FileProvider.getUriForFile(
-        context,
-        "${context.packageName}.fileprovider",
-        photoFile,
-    )
-    return uri to photoFile
 }
 
 private val previewItems = listOf(

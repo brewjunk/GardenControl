@@ -60,8 +60,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import kotlinx.serialization.json.Json
 import nz.brewjunk.gardencontrol.data.local.CareTaskEntity
+import nz.brewjunk.gardencontrol.data.local.GardenJsonCodec
 import nz.brewjunk.gardencontrol.data.local.PropertyEntity
 import nz.brewjunk.gardencontrol.data.local.ReminderSettings
 import nz.brewjunk.gardencontrol.data.local.ScheduleTaskItem
@@ -77,11 +77,8 @@ import nz.brewjunk.gardencontrol.ui.components.JournalCard
 import nz.brewjunk.gardencontrol.ui.theme.GardenControlTheme
 import nz.brewjunk.gardencontrol.ui.theme.LocalBotanicalColors
 import java.time.LocalDate
-import java.time.Month
 import java.time.format.DateTimeFormatter
-import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
-import java.util.Locale
 
 @Composable
 fun ScheduleScreen(
@@ -503,7 +500,12 @@ private fun ScheduleTaskCard(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 MetaPill(
-                    label = formatRecurrence(item.task),
+                    label = TaskScheduleCalculator.formatRecurrenceSummary(
+                        recurrenceType = item.task.recurrenceType,
+                        intervalDays = item.task.intervalDays,
+                        activeMonths = GardenJsonCodec.decodeMonths(item.task.activeMonthsJson),
+                        compact = true,
+                    ),
                     icon = Icons.Rounded.Schedule,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     container = MaterialTheme.colorScheme.surfaceVariant,
@@ -611,27 +613,6 @@ private fun MetaPill(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-        }
-    }
-}
-
-private fun formatRecurrence(task: CareTaskEntity): String {
-    return when (task.recurrenceType) {
-        RecurrenceType.ONE_OFF -> "One-off"
-        RecurrenceType.INTERVAL_DAYS -> "Every ${task.intervalDays ?: 14}d"
-        RecurrenceType.SEASONAL_MONTHS -> {
-            val months = runCatching {
-                Json.decodeFromString<List<Int>>(task.activeMonthsJson ?: "[]")
-            }.getOrDefault(emptyList())
-                .filter { it in 1..12 }
-                .sorted()
-            if (months.isEmpty()) {
-                "Seasonal"
-            } else {
-                months.joinToString(", ") {
-                    Month.of(it).getDisplayName(TextStyle.SHORT, Locale.getDefault())
-                }
-            }
         }
     }
 }

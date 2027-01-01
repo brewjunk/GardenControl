@@ -763,15 +763,18 @@ class AerialTileFetcher(
             matchingSamples >= (totalSamples * 0.94f)
     }
 
-    private suspend fun queryAndroidGeocoder(query: String): List<GeoLocationResult> {
+    private suspend fun geocodeAsync(
+        timeoutMs: Long,
+        modernCall: (Geocoder, Geocoder.GeocodeListener) -> Unit,
+        legacyCall: (Geocoder) -> List<Address>?,
+    ): List<Address> {
         if (!Geocoder.isPresent()) return emptyList()
         val geocoder = Geocoder(context)
-        val addresses: List<Address> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            withTimeoutOrNull(GEOCODER_TIMEOUT_MS) {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            withTimeoutOrNull(timeoutMs) {
                 suspendCancellableCoroutine { continuation ->
-                    geocoder.getFromLocationName(
-                        query,
-                        MAX_SEARCH_RESULTS,
+                    modernCall(
+                        geocoder,
                         object : Geocoder.GeocodeListener {
                             override fun onGeocode(results: MutableList<Address>) {
                                 if (continuation.isActive) continuation.resume(results)
@@ -785,9 +788,21 @@ class AerialTileFetcher(
                 }
             }.orEmpty()
         } else {
-            @Suppress("DEPRECATION")
-            geocoder.getFromLocationName(query, MAX_SEARCH_RESULTS).orEmpty()
+            legacyCall(geocoder).orEmpty()
         }
+    }
+
+    private suspend fun queryAndroidGeocoder(query: String): List<GeoLocationResult> {
+        val addresses = geocodeAsync(
+            timeoutMs = GEOCODER_TIMEOUT_MS,
+            modernCall = { geocoder, listener ->
+                geocoder.getFromLocationName(query, MAX_SEARCH_RESULTS, listener)
+            },
+            legacyCall = { geocoder ->
+                @Suppress("DEPRECATION")
+                geocoder.getFromLocationName(query, MAX_SEARCH_RESULTS)
+            },
+        )
 
         return addresses.mapNotNull { address ->
             if (!address.hasLatitude() || !address.hasLongitude()) return@mapNotNull null
@@ -814,32 +829,17 @@ class AerialTileFetcher(
     }
 
     private suspend fun reverseGeocodeShortLabel(latitude: Double, longitude: Double): String? {
-        if (!Geocoder.isPresent()) return null
-        val geocoder = Geocoder(context)
         val addresses = runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                withTimeoutOrNull(3_000L) {
-                    suspendCancellableCoroutine { continuation ->
-                        geocoder.getFromLocation(
-                            latitude,
-                            longitude,
-                            1,
-                            object : Geocoder.GeocodeListener {
-                                override fun onGeocode(results: MutableList<Address>) {
-                                    if (continuation.isActive) continuation.resume(results)
-                                }
-
-                                override fun onError(errorMessage: String?) {
-                                    if (continuation.isActive) continuation.resume(emptyList())
-                                }
-                            },
-                        )
-                    }
-                }.orEmpty()
-            } else {
-                @Suppress("DEPRECATION")
-                geocoder.getFromLocation(latitude, longitude, 1).orEmpty()
-            }
+            geocodeAsync(
+                timeoutMs = 3_000L,
+                modernCall = { geocoder, listener ->
+                    geocoder.getFromLocation(latitude, longitude, 1, listener)
+                },
+                legacyCall = { geocoder ->
+                    @Suppress("DEPRECATION")
+                    geocoder.getFromLocation(latitude, longitude, 1)
+                },
+            )
         }.getOrDefault(emptyList())
 
         val first = addresses.firstOrNull() ?: return null

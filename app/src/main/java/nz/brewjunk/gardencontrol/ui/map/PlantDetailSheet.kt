@@ -111,10 +111,6 @@ import java.util.Locale
 
 private const val SHORT_DATE_PATTERN = "d MMM"
 private const val LOG_DATE_PATTERN = "d MMM yyyy"
-private val MonthShortLabels = listOf(
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-)
 
 private enum class QuickLogDialogMode { NOTE, HARVEST }
 
@@ -918,7 +914,13 @@ private fun PlantTaskRowCard(
                                 },
                             )
                             append(" · ")
-                            append(formatRecurrenceLabel(task))
+                            append(
+                                TaskScheduleCalculator.formatRecurrenceSummary(
+                                    recurrenceType = task.recurrenceType,
+                                    intervalDays = task.intervalDays,
+                                    activeMonths = GardenJsonCodec.decodeMonths(task.activeMonthsJson),
+                                ),
+                            )
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = if (isOverdue) {
@@ -1209,23 +1211,6 @@ private fun QuickCareLogDialog(
         },
     )
 }
-
-private fun formatRecurrenceLabel(task: CareTaskEntity): String =
-    when (task.recurrenceType) {
-        RecurrenceType.ONE_OFF -> "One-off"
-        RecurrenceType.INTERVAL_DAYS -> {
-            val days = task.intervalDays ?: 14
-            "Every $days ${if (days == 1) "day" else "days"}"
-        }
-        RecurrenceType.SEASONAL_MONTHS -> {
-            val months = GardenJsonCodec.decodeMonths(task.activeMonthsJson)
-            if (months.isEmpty()) {
-                "Seasonal"
-            } else {
-                months.joinToString(", ") { MonthShortLabels[(it - 1).coerceIn(0, 11)] }
-            }
-        }
-    }
 
 private fun formatEpochDate(epochMillis: Long, pattern: String): String =
     Instant.ofEpochMilli(epochMillis)
