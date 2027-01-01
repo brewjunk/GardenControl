@@ -1,8 +1,6 @@
 package nz.brewjunk.gardencontrol.data.ai
 
 import android.graphics.Bitmap
-import android.graphics.ColorSpace
-import android.graphics.ImageDecoder
 import com.google.firebase.ai.FirebaseAI
 import com.google.firebase.ai.type.FinishReason
 import com.google.firebase.ai.type.GenerateContentResponse
@@ -17,10 +15,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import nz.brewjunk.gardencontrol.data.local.decodeSoftwareSrgbBounded
 import nz.brewjunk.gardencontrol.domain.SecurityUtils
 import java.nio.ByteBuffer
-import kotlin.math.max
-import kotlin.math.roundToInt
+import android.graphics.ImageDecoder
 
 class MapGenerationException(
     message: String,
@@ -133,31 +131,13 @@ class MapCartoonizerService(
     private fun decodeInlineImageBounded(bytes: ByteArray): Bitmap? =
         runCatching {
             val source = ImageDecoder.createSource(ByteBuffer.wrap(bytes))
-            ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
-                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                decoder.isMutableRequired = false
-                decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
-                val srcWidth = info.size.width
-                val srcHeight = info.size.height
-                if (!SecurityUtils.isValidImageDimensions(
-                        width = srcWidth,
-                        height = srcHeight,
-                        maxWidth = SecurityUtils.MAX_INLINE_IMAGE_DIMENSION_PX,
-                        maxHeight = SecurityUtils.MAX_INLINE_IMAGE_DIMENSION_PX,
-                    )
-                ) {
-                    throw IllegalArgumentException("Inline AI image dimensions exceed safe limits.")
-                }
-                val longestEdge = max(srcWidth, srcHeight)
-                val targetMax = AiConfig.MAX_MAP_DIMENSION_PX
-                if (longestEdge > targetMax) {
-                    val scale = targetMax.toFloat() / longestEdge.toFloat()
-                    decoder.setTargetSize(
-                        (srcWidth * scale).roundToInt().coerceAtLeast(1),
-                        (srcHeight * scale).roundToInt().coerceAtLeast(1),
-                    )
-                }
-            }
+            decodeSoftwareSrgbBounded(
+                source = source,
+                maxWidth = SecurityUtils.MAX_INLINE_IMAGE_DIMENSION_PX,
+                maxHeight = SecurityUtils.MAX_INLINE_IMAGE_DIMENSION_PX,
+                targetMaxDimensionPx = AiConfig.MAX_MAP_DIMENSION_PX,
+                dimensionErrorMessage = "Inline AI image dimensions exceed safe limits.",
+            )
         }.getOrNull()
 
     private fun buildOrthographicPrompt(): String =

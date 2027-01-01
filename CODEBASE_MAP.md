@@ -11,7 +11,7 @@
   - `notifications/`: `GardenReminderWorker.kt`, `NotificationHelper.kt`
   - `ui/components/`: `BotanicalComponents.kt`, `PhotoCaptureLaunchers.kt`
   - `ui/map/`: `AerialFinderSheet.kt`, `MapScreen.kt`, `MapViewModel.kt`, `PlantDetailSheet.kt`, `PlantMarkerCanvas.kt`, `PropertyEditorSheet.kt`, `PropertyMapCanvas.kt`
-  - `ui/navigation/`: `GardenNav.kt` | `ui/plant/`: `AddPlantFlowScreen.kt`, `AddPlantViewModel.kt`
+  - `ui/navigation/`: `GardenNav.kt` | `ui/plant/`: `AddPlantFlowScreen.kt`, `AddPlantPhotoStep.kt`, `AddPlantPinStep.kt`, `AddPlantReviewStep.kt`, `AddPlantViewModel.kt`
   - `ui/schedule/`: `AddTaskDialog.kt`, `ReminderSettingsSheet.kt`, `ScheduleScreen.kt`, `ScheduleViewModel.kt`
   - `ui/shed/`: `ShedScreen.kt`, `ShedViewModel.kt` | `ui/splash/`: `BotanicalSplashScreen.kt`
   - `ui/theme/`: `Color.kt`, `Theme.kt`, `Type.kt`
@@ -23,6 +23,7 @@
 
 ## `di/AppContainer.kt`
 - `class AppContainer(context: Context)`: `appContext`, `firebaseAi`, `database`, `imageStore`, `propertyRepository`, `plantRepository`, `shedRepository`, `scheduleRepository`, `shedAiService`, `plantAiService`, `mapCartoonizerService`, `aerialTileFetcher`
+- `internal inline fun <reified VM : ViewModel> createViewModelFactory(crossinline creator: () -> VM): ViewModelProvider.Factory`
 
 ## `data/local/Entities.kt`
 - `PropertyEntity(id, name, propertyType, climateZone, hemisphere, notes, tenantHandledTasksJson, satelliteImagePath, cartoonMapImagePath, mapAspectRatio, createdAt, updatedAt, remoteId)`
@@ -54,6 +55,7 @@
 
 ## `data/local/LocalImageStore.kt` & `ReminderPreferences.kt`
 - `enum class ImageBucket { MAPS, PLANTS, SHED }` | `data class SavedImage(absolutePath, width, height) { aspectRatio }`
+- `internal fun decodeSoftwareSrgbBounded(source, maxWidth, maxHeight, maxPixels, targetMaxDimensionPx, dimensionErrorMessage): Bitmap`
 - `class LocalImageStore(context)`: `saveFromUri(...)`, `saveBitmap(...)`, `loadBitmap(absolutePath, maxDimensionPx)`, `deleteFile(path)`, `deleteFiles(paths)`, `deleteTempCameraFile(path)`, `sweepStaleCameraCache(maxAgeMillis)`, `CAMERA_CACHE_DIR = "camera"`
 - `data class ReminderSettings(enabled = false, hour = 8, minute = 0) { formattedTime() }` | `class ReminderPreferences(context)`: `load()`, `save(settings)`
 
@@ -67,6 +69,6 @@
 - `class GardenReminderWorker(appContext, params) : CoroutineWorker`: `WORK_NAME`, `scheduleDaily(context, hour, minute)`, `cancel(context)`
 
 ## `ui/` Key Components & Schedule Feature
-- `BotanicalComponents.kt`: `JournalCard(...)`, `DockNavItem`, `FloatingBottomDock(...)`, `BotanicalIllustration { TERRACOTTA_POT, GARDEN_TOOLS, BOTANICAL_SPRIG }`, `BotanicalEmptyState(...)`
+- `BotanicalComponents.kt`: `JournalCard(...)`, `DockNavItem`, `FloatingBottomDock(...)`, `BotanicalIllustration { TERRACOTTA_POT, GARDEN_TOOLS, BOTANICAL_SPRIG }`, `BotanicalEmptyState(...)`, `InlineErrorBanner(...)`
 - `PhotoCaptureLaunchers.kt`: `PhotoCaptureLaunchers` (`launchCamera()`, `launchGallery()`), `rememberPhotoCaptureLaunchers(filePrefix, onImageSelected)` (`FileProvider` temp files under `CAMERA_CACHE_DIR`)
 - `ui/schedule/`: `ScheduleViewModel` (+ `factory(appContainer)`, `PlantChoice`, `ScheduleUiState`, `uiState`, filter/done/snooze/delete/create/settings/snackbar actions), `ScheduleScreen`, `ScheduleScreenContent`, `ReminderSettingsSheet` (`POST_NOTIFICATIONS` on API 33+), `AddTaskDialog`

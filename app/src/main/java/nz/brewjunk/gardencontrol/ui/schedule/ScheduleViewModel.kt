@@ -31,6 +31,7 @@ import nz.brewjunk.gardencontrol.data.repository.PropertyRepository
 import nz.brewjunk.gardencontrol.data.repository.ScheduleRepository
 import nz.brewjunk.gardencontrol.data.repository.ShedRepository
 import nz.brewjunk.gardencontrol.di.AppContainer
+import nz.brewjunk.gardencontrol.di.createViewModelFactory
 import nz.brewjunk.gardencontrol.domain.GroupedSchedule
 import nz.brewjunk.gardencontrol.domain.ScheduleOrganizer
 import nz.brewjunk.gardencontrol.domain.TaskScheduleCalculator
@@ -333,20 +334,16 @@ class ScheduleViewModel(
     }
 
     companion object {
-        fun factory(appContainer: AppContainer): ViewModelProvider.Factory {
-            return object : ViewModelProvider.Factory {
-                @Suppress("UNCHECKED_CAST")
-                override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                    return ScheduleViewModel(
-                        appContext = appContainer.appContext,
-                        propertyRepository = appContainer.propertyRepository,
-                        plantRepository = appContainer.plantRepository,
-                        shedRepository = appContainer.shedRepository,
-                        scheduleRepository = appContainer.scheduleRepository,
-                        reminderPreferences = ReminderPreferences(appContainer.appContext),
-                    ) as T
-                }
+        fun factory(appContainer: AppContainer): ViewModelProvider.Factory =
+            createViewModelFactory {
+                ScheduleViewModel(
+                    appContext = appContainer.appContext,
+                    propertyRepository = appContainer.propertyRepository,
+                    plantRepository = appContainer.plantRepository,
+                    shedRepository = appContainer.shedRepository,
+                    scheduleRepository = appContainer.scheduleRepository,
+                    reminderPreferences = ReminderPreferences(appContainer.appContext),
+                )
             }
-        }
     }
 }

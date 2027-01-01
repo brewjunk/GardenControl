@@ -434,20 +434,7 @@ internal fun MapScreenContent(
 
             else -> {
                 val mapMarkers = remember(uiState.plants) {
-                    uiState.plants.map { item ->
-                        MapPlantMarker(
-                            id = item.plant.id,
-                            label = item.plant.nickname?.takeIf { it.isNotBlank() }
-                                ?: item.plant.commonName,
-                            archetype = item.plant.archetype,
-                            primaryColorHex = item.plant.primaryColorHex,
-                            accentColorHex = item.plant.accentColorHex,
-                            canopySize = item.plant.canopySize,
-                            mapX = item.plant.mapX,
-                            mapY = item.plant.mapY,
-                            dueTaskCount = item.ownerDueTaskCount,
-                        )
-                    }
+                    uiState.plants.map { it.toMapPlantMarker() }
                 }
 
                 PropertyMapCanvas(
@@ -680,8 +667,7 @@ internal fun MapScreenContent(
         )
     }
 
-    if (uiState.plantPendingDelete != null) {
-        val target = uiState.plantPendingDelete
+    uiState.plantPendingDelete?.let { target ->
         val displayName = target.nickname?.takeIf { it.isNotBlank() } ?: target.commonName
         AlertDialog(
             onDismissRequest = onCancelDeletePlant,
@@ -721,10 +707,10 @@ internal fun MapScreenContent(
         )
     }
 
-    if (uiState.propertyEditor != null) {
-        val editingEntity = uiState.properties.firstOrNull { it.id == uiState.propertyEditor.id }
+    uiState.propertyEditor?.let { editor ->
+        val editingEntity = uiState.properties.firstOrNull { it.id == editor.id }
         PropertyEditorSheet(
-            form = uiState.propertyEditor,
+            form = editor,
             onNameChange = onUpdatePropertyName,
             onTypeChange = onUpdatePropertyType,
             onHemisphereChange = onUpdatePropertyHemisphere,
@@ -737,8 +723,7 @@ internal fun MapScreenContent(
         )
     }
 
-    if (uiState.propertyPendingDelete != null) {
-        val target = uiState.propertyPendingDelete
+    uiState.propertyPendingDelete?.let { target ->
         AlertDialog(
             onDismissRequest = onCancelDeleteProperty,
             title = { Text("Delete ${target.name}?") },
@@ -1035,46 +1020,11 @@ private fun MapErrorBanner(
     onRetry: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    JournalCard(
-        containerColor = MaterialTheme.colorScheme.errorContainer,
-        borderColor = MaterialTheme.colorScheme.error.copy(alpha = 0.35f),
-        cornerRadius = 16.dp,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.ErrorOutline,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onErrorContainer,
-            )
-            Text(
-                text = message,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onErrorContainer,
-                modifier = Modifier.weight(1f),
-            )
-            TextButton(onClick = onRetry) {
-                Text("Retry", color = MaterialTheme.colorScheme.onErrorContainer)
-            }
-            IconButton(
-                onClick = onDismiss,
-                modifier = Modifier.size(28.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Close,
-                    contentDescription = "Dismiss error",
-                    tint = MaterialTheme.colorScheme.onErrorContainer,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-        }
-    }
+    nz.brewjunk.gardencontrol.ui.components.InlineErrorBanner(
+        message = message,
+        onDismiss = onDismiss,
+        onRetry = onRetry,
+    )
 }
 
 @Composable

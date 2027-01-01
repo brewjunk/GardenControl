@@ -32,6 +32,41 @@ data class SavedImage(
         get() = if (height > 0) width.toFloat() / height.toFloat() else 1f
 }
 
+internal fun decodeSoftwareSrgbBounded(
+    source: ImageDecoder.Source,
+    maxWidth: Int,
+    maxHeight: Int,
+    maxPixels: Long = SecurityUtils.MAX_SOURCE_IMAGE_PIXELS,
+    targetMaxDimensionPx: Int? = null,
+    dimensionErrorMessage: String = "Image dimensions exceed safe decoding limits.",
+): Bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+    decoder.isMutableRequired = false
+    decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
+    val srcWidth = info.size.width
+    val srcHeight = info.size.height
+    if (!SecurityUtils.isValidImageDimensions(
+            width = srcWidth,
+            height = srcHeight,
+            maxWidth = maxWidth,
+            maxHeight = maxHeight,
+            maxPixels = maxPixels,
+        )
+    ) {
+        throw IllegalArgumentException(dimensionErrorMessage)
+    }
+    if (targetMaxDimensionPx != null) {
+        val safeMax = targetMaxDimensionPx.coerceAtLeast(1)
+        val longestEdge = max(srcWidth, srcHeight)
+        if (longestEdge > safeMax) {
+            val scale = safeMax.toFloat() / longestEdge.toFloat()
+            val targetWidth = (srcWidth * scale).roundToInt().coerceAtLeast(1)
+            val targetHeight = (srcHeight * scale).roundToInt().coerceAtLeast(1)
+            decoder.setTargetSize(targetWidth, targetHeight)
+        }
+    }
+}
+
 /**
  * Persists downscaled JPEG images inside app-private [Context.getFilesDir] subdirectories
  * (`maps/`, `plants/`, `shed/`) so stored paths never rely on transient picker/cache URIs.
@@ -136,31 +171,14 @@ class LocalImageStore(private val context: Context) {
         source: ImageDecoder.Source,
         maxDimensionPx: Int,
     ): Bitmap {
-        val safeMax = maxDimensionPx.coerceAtLeast(1)
-        val decoded = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
-            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-            decoder.isMutableRequired = false
-            decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
-            val srcWidth = info.size.width
-            val srcHeight = info.size.height
-            if (!SecurityUtils.isValidImageDimensions(
-                    width = srcWidth,
-                    height = srcHeight,
-                    maxWidth = Int.MAX_VALUE,
-                    maxHeight = Int.MAX_VALUE,
-                    maxPixels = SecurityUtils.MAX_SOURCE_IMAGE_PIXELS,
-                )
-            ) {
-                throw IllegalArgumentException("Image dimensions exceed safe decoding limits.")
-            }
-            val longestEdge = max(srcWidth, srcHeight)
-            if (longestEdge > safeMax) {
-                val scale = safeMax.toFloat() / longestEdge.toFloat()
-                val targetWidth = (srcWidth * scale).roundToInt().coerceAtLeast(1)
-                val targetHeight = (srcHeight * scale).roundToInt().coerceAtLeast(1)
-                decoder.setTargetSize(targetWidth, targetHeight)
-            }
-        }
+        val decoded = decodeSoftwareSrgbBounded(
+            source = source,
+            maxWidth = Int.MAX_VALUE,
+            maxHeight = Int.MAX_VALUE,
+            maxPixels = SecurityUtils.MAX_SOURCE_IMAGE_PIXELS,
+            targetMaxDimensionPx = maxDimensionPx,
+            dimensionErrorMessage = "Image dimensions exceed safe decoding limits.",
+        )
         return ensureSoftwareArgb8888(decoded, recycleOriginalIfCopied = true)
     }
 

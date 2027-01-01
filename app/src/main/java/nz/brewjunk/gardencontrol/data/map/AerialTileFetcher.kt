@@ -7,7 +7,6 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.ColorSpace
 import android.graphics.ImageDecoder
 import android.graphics.Paint
 import android.graphics.Rect
@@ -33,6 +32,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import nz.brewjunk.gardencontrol.data.local.decodeSoftwareSrgbBounded
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
@@ -670,20 +670,12 @@ class AerialTileFetcher(
     private fun decodeTileBitmapBounded(bytes: ByteArray): Bitmap? =
         runCatching {
             val source = ImageDecoder.createSource(ByteBuffer.wrap(bytes))
-            ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
-                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                decoder.isMutableRequired = false
-                decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
-                if (!SecurityUtils.isValidImageDimensions(
-                        width = info.size.width,
-                        height = info.size.height,
-                        maxWidth = SecurityUtils.MAX_TILE_DIMENSION_PX,
-                        maxHeight = SecurityUtils.MAX_TILE_DIMENSION_PX,
-                    )
-                ) {
-                    throw IllegalArgumentException("Tile image dimensions exceed safe limits.")
-                }
-            }
+            decodeSoftwareSrgbBounded(
+                source = source,
+                maxWidth = SecurityUtils.MAX_TILE_DIMENSION_PX,
+                maxHeight = SecurityUtils.MAX_TILE_DIMENSION_PX,
+                dimensionErrorMessage = "Tile image dimensions exceed safe limits.",
+            )
         }.getOrNull()
 
     private fun openHttpsConnection(

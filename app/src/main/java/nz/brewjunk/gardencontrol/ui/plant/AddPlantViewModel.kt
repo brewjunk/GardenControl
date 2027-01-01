@@ -35,6 +35,7 @@ import nz.brewjunk.gardencontrol.data.repository.PlantRepository
 import nz.brewjunk.gardencontrol.data.repository.PropertyRepository
 import nz.brewjunk.gardencontrol.data.repository.ShedRepository
 import nz.brewjunk.gardencontrol.di.AppContainer
+import nz.brewjunk.gardencontrol.di.createViewModelFactory
 import nz.brewjunk.gardencontrol.domain.NormalizedMapPoint
 import nz.brewjunk.gardencontrol.domain.TaskScheduleCalculator
 import java.time.LocalDate
@@ -709,18 +710,15 @@ class AddPlantViewModel(
         fun factory(
             appContainer: AppContainer,
             propertyId: Long,
-        ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
-            @Suppress("UNCHECKED_CAST")
-            override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                return AddPlantViewModel(
-                    propertyId = propertyId,
-                    propertyRepository = appContainer.propertyRepository,
-                    plantRepository = appContainer.plantRepository,
-                    shedRepository = appContainer.shedRepository,
-                    imageStore = appContainer.imageStore,
-                    plantAiService = appContainer.plantAiService,
-                ) as T
-            }
+        ): ViewModelProvider.Factory = createViewModelFactory {
+            AddPlantViewModel(
+                propertyId = propertyId,
+                propertyRepository = appContainer.propertyRepository,
+                plantRepository = appContainer.plantRepository,
+                shedRepository = appContainer.shedRepository,
+                imageStore = appContainer.imageStore,
+                plantAiService = appContainer.plantAiService,
+            )
         }
     }
 }

@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import nz.brewjunk.gardencontrol.data.local.PlantWithDueCount
 import nz.brewjunk.gardencontrol.data.model.CanopySize
 import nz.brewjunk.gardencontrol.data.model.PlantArchetype
 import nz.brewjunk.gardencontrol.domain.MapCoordinateTransform
@@ -82,6 +83,18 @@ data class MapPlantMarker(
     val mapX: Float,
     val mapY: Float,
     val dueTaskCount: Int = 0,
+)
+
+internal fun PlantWithDueCount.toMapPlantMarker(): MapPlantMarker = MapPlantMarker(
+    id = plant.id,
+    label = plant.nickname?.takeIf { it.isNotBlank() } ?: plant.commonName,
+    archetype = plant.archetype,
+    primaryColorHex = plant.primaryColorHex,
+    accentColorHex = plant.accentColorHex,
+    canopySize = plant.canopySize,
+    mapX = plant.mapX,
+    mapY = plant.mapY,
+    dueTaskCount = ownerDueTaskCount,
 )
 
 @Composable

@@ -1,6 +1,8 @@
 package nz.brewjunk.gardencontrol.di
 
 import android.content.Context
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import com.google.firebase.ai.FirebaseAI
 import nz.brewjunk.gardencontrol.data.ai.AiConfig
 import nz.brewjunk.gardencontrol.data.ai.MapCartoonizerService
@@ -79,5 +81,20 @@ class AppContainer(context: Context) {
             careTaskDao = database.careTaskDao(),
             careLogDao = database.careLogDao(),
         )
+    }
+}
+
+/**
+ * Creates a type-checked [ViewModelProvider.Factory] for manual DI without repeating boilerplate.
+ */
+internal inline fun <reified VM : ViewModel> createViewModelFactory(
+    crossinline creator: () -> VM,
+): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
+    @Suppress("UNCHECKED_CAST")
+    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+        require(modelClass.isAssignableFrom(VM::class.java)) {
+            "Unknown ViewModel class: ${modelClass.name}"
+        }
+        return creator() as T
     }
 }

@@ -22,6 +22,7 @@ import nz.brewjunk.gardencontrol.data.model.ShedCategory
 import nz.brewjunk.gardencontrol.data.model.StockStatus
 import nz.brewjunk.gardencontrol.data.repository.ShedRepository
 import nz.brewjunk.gardencontrol.di.AppContainer
+import nz.brewjunk.gardencontrol.di.createViewModelFactory
 
 fun StockStatus.next(): StockStatus = when (this) {
     StockStatus.IN_STOCK -> StockStatus.LOW
@@ -374,18 +375,12 @@ class ShedViewModel(
 
     companion object {
         fun factory(container: AppContainer): ViewModelProvider.Factory =
-            object : ViewModelProvider.Factory {
-                @Suppress("UNCHECKED_CAST")
-                override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                    require(modelClass.isAssignableFrom(ShedViewModel::class.java)) {
-                        "Unknown ViewModel class: ${modelClass.name}"
-                    }
-                    return ShedViewModel(
-                        shedRepository = container.shedRepository,
-                        imageStore = container.imageStore,
-                        shedAiService = container.shedAiService,
-                    ) as T
-                }
+            createViewModelFactory {
+                ShedViewModel(
+                    shedRepository = container.shedRepository,
+                    imageStore = container.imageStore,
+                    shedAiService = container.shedAiService,
+                )
             }
     }
 }

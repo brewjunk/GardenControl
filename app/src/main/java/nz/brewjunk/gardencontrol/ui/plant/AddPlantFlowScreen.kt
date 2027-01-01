@@ -120,16 +120,30 @@ import nz.brewjunk.gardencontrol.ui.theme.GardenControlTheme
 import nz.brewjunk.gardencontrol.ui.theme.LocalBotanicalColors
 import java.io.File
 import java.util.Locale
-import kotlin.math.roundToInt
 
-private val CuratedPrimarySwatches = listOf(
-    "#2C4A34", "#388E3C", "#558B2F", "#689F38",
-    "#26A69A", "#D81B60", "#B85D3B", "#7B1FA2",
-)
-
-private val CuratedAccentSwatches = listOf(
-    "#FDD835", "#FFB300", "#EF5350", "#F48FB1",
-    "#81C784", "#D84315", "#FFCA28", "#EDE6D6",
+internal data class AddPlantReviewCallbacks(
+    val onCommonNameChange: (String) -> Unit = {},
+    val onScientificNameChange: (String) -> Unit = {},
+    val onNicknameChange: (String) -> Unit = {},
+    val onSelectArchetype: (PlantArchetype) -> Unit = {},
+    val onSelectCanopySize: (CanopySize) -> Unit = {},
+    val onSelectPrimaryColor: (String) -> Unit = {},
+    val onSelectAccentColor: (String) -> Unit = {},
+    val onHealthStatusChange: (String) -> Unit = {},
+    val onAiSummaryChange: (String) -> Unit = {},
+    val onSunNeedsChange: (String) -> Unit = {},
+    val onWaterNeedsChange: (String) -> Unit = {},
+    val onSoilNeedsChange: (String) -> Unit = {},
+    val onPruningGuideChange: (String) -> Unit = {},
+    val onFeedingGuideChange: (String) -> Unit = {},
+    val onToggleTaskSelected: (String) -> Unit = {},
+    val onTaskTitleChange: (String, String) -> Unit = { _, _ -> },
+    val onTaskInstructionsChange: (String, String) -> Unit = { _, _ -> },
+    val onToggleTaskHandledBy: (String) -> Unit = {},
+    val onAssignTaskShedItem: (String, ShedItemEntity?) -> Unit = { _, _ -> },
+    val onRemoveTask: (String) -> Unit = {},
+    val onAddCustomTask: () -> Unit = {},
+    val onSavePlant: () -> Unit = {},
 )
 
 @Composable
@@ -176,28 +190,30 @@ fun AddPlantFlowScreen(
         onProceedFromPin = viewModel::proceedFromPinStep,
         onRetryAnalysis = viewModel::runPlantAnalysis,
         onContinueManually = viewModel::continueManuallyFromAnalysis,
-        onCommonNameChange = viewModel::updateCommonName,
-        onScientificNameChange = viewModel::updateScientificName,
-        onNicknameChange = viewModel::updateNickname,
-        onSelectArchetype = viewModel::selectArchetype,
-        onSelectCanopySize = viewModel::selectCanopySize,
-        onSelectPrimaryColor = viewModel::selectPrimaryColor,
-        onSelectAccentColor = viewModel::selectAccentColor,
-        onHealthStatusChange = viewModel::updateHealthStatus,
-        onAiSummaryChange = viewModel::updateAiSummary,
-        onSunNeedsChange = viewModel::updateSunNeeds,
-        onWaterNeedsChange = viewModel::updateWaterNeeds,
-        onSoilNeedsChange = viewModel::updateSoilNeeds,
-        onPruningGuideChange = viewModel::updatePruningGuide,
-        onFeedingGuideChange = viewModel::updateFeedingGuide,
-        onToggleTaskSelected = viewModel::toggleTaskSelected,
-        onTaskTitleChange = viewModel::updateTaskTitle,
-        onTaskInstructionsChange = viewModel::updateTaskInstructions,
-        onToggleTaskHandledBy = viewModel::toggleTaskHandledBy,
-        onAssignTaskShedItem = viewModel::assignTaskShedItem,
-        onRemoveTask = viewModel::removeTask,
-        onAddCustomTask = viewModel::addCustomTask,
-        onSavePlant = viewModel::savePlant,
+        reviewCallbacks = AddPlantReviewCallbacks(
+            onCommonNameChange = viewModel::updateCommonName,
+            onScientificNameChange = viewModel::updateScientificName,
+            onNicknameChange = viewModel::updateNickname,
+            onSelectArchetype = viewModel::selectArchetype,
+            onSelectCanopySize = viewModel::selectCanopySize,
+            onSelectPrimaryColor = viewModel::selectPrimaryColor,
+            onSelectAccentColor = viewModel::selectAccentColor,
+            onHealthStatusChange = viewModel::updateHealthStatus,
+            onAiSummaryChange = viewModel::updateAiSummary,
+            onSunNeedsChange = viewModel::updateSunNeeds,
+            onWaterNeedsChange = viewModel::updateWaterNeeds,
+            onSoilNeedsChange = viewModel::updateSoilNeeds,
+            onPruningGuideChange = viewModel::updatePruningGuide,
+            onFeedingGuideChange = viewModel::updateFeedingGuide,
+            onToggleTaskSelected = viewModel::toggleTaskSelected,
+            onTaskTitleChange = viewModel::updateTaskTitle,
+            onTaskInstructionsChange = viewModel::updateTaskInstructions,
+            onToggleTaskHandledBy = viewModel::toggleTaskHandledBy,
+            onAssignTaskShedItem = viewModel::assignTaskShedItem,
+            onRemoveTask = viewModel::removeTask,
+            onAddCustomTask = viewModel::addCustomTask,
+            onSavePlant = viewModel::savePlant,
+        ),
         onDismissError = viewModel::dismissError,
         modifier = modifier,
     )
@@ -217,28 +233,7 @@ internal fun AddPlantFlowContent(
     onProceedFromPin: () -> Unit,
     onRetryAnalysis: () -> Unit,
     onContinueManually: () -> Unit,
-    onCommonNameChange: (String) -> Unit,
-    onScientificNameChange: (String) -> Unit,
-    onNicknameChange: (String) -> Unit,
-    onSelectArchetype: (PlantArchetype) -> Unit,
-    onSelectCanopySize: (CanopySize) -> Unit,
-    onSelectPrimaryColor: (String) -> Unit,
-    onSelectAccentColor: (String) -> Unit,
-    onHealthStatusChange: (String) -> Unit,
-    onAiSummaryChange: (String) -> Unit,
-    onSunNeedsChange: (String) -> Unit,
-    onWaterNeedsChange: (String) -> Unit,
-    onSoilNeedsChange: (String) -> Unit,
-    onPruningGuideChange: (String) -> Unit,
-    onFeedingGuideChange: (String) -> Unit,
-    onToggleTaskSelected: (String) -> Unit,
-    onTaskTitleChange: (String, String) -> Unit,
-    onTaskInstructionsChange: (String, String) -> Unit,
-    onToggleTaskHandledBy: (String) -> Unit,
-    onAssignTaskShedItem: (String, ShedItemEntity?) -> Unit,
-    onRemoveTask: (String) -> Unit,
-    onAddCustomTask: () -> Unit,
-    onSavePlant: () -> Unit,
+    reviewCallbacks: AddPlantReviewCallbacks,
     onDismissError: () -> Unit,
     modifier: Modifier = Modifier,
     previewMapBackground: (@Composable () -> Unit)? = null,
@@ -266,7 +261,7 @@ internal fun AddPlantFlowContent(
                     title = {
                         Column {
                             Text(
-                                text = "Add Plant · ${uiState.step.label}",
+                                text = "Add Plant Â· ${uiState.step.label}",
                                 style = MaterialTheme.typography.titleLarge,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -274,7 +269,7 @@ internal fun AddPlantFlowContent(
                             Text(
                                 text = buildString {
                                     append("Step ${uiState.step.stepNumber} of ${AddPlantStep.entries.size}")
-                                    uiState.property?.name?.let { append(" · $it") }
+                                    uiState.property?.name?.let { append(" Â· $it") }
                                 },
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -374,28 +369,7 @@ internal fun AddPlantFlowContent(
                         form = uiState.reviewForm,
                         availableShedItems = uiState.availableShedItems,
                         isSaving = uiState.isSavingPlant,
-                        onCommonNameChange = onCommonNameChange,
-                        onScientificNameChange = onScientificNameChange,
-                        onNicknameChange = onNicknameChange,
-                        onSelectArchetype = onSelectArchetype,
-                        onSelectCanopySize = onSelectCanopySize,
-                        onSelectPrimaryColor = onSelectPrimaryColor,
-                        onSelectAccentColor = onSelectAccentColor,
-                        onHealthStatusChange = onHealthStatusChange,
-                        onAiSummaryChange = onAiSummaryChange,
-                        onSunNeedsChange = onSunNeedsChange,
-                        onWaterNeedsChange = onWaterNeedsChange,
-                        onSoilNeedsChange = onSoilNeedsChange,
-                        onPruningGuideChange = onPruningGuideChange,
-                        onFeedingGuideChange = onFeedingGuideChange,
-                        onToggleTaskSelected = onToggleTaskSelected,
-                        onTaskTitleChange = onTaskTitleChange,
-                        onTaskInstructionsChange = onTaskInstructionsChange,
-                        onToggleTaskHandledBy = onToggleTaskHandledBy,
-                        onAssignTaskShedItem = onAssignTaskShedItem,
-                        onRemoveTask = onRemoveTask,
-                        onAddCustomTask = onAddCustomTask,
-                        onSavePlant = onSavePlant,
+                        callbacks = reviewCallbacks,
                     )
                 }
             }
@@ -403,342 +377,7 @@ internal fun AddPlantFlowContent(
     }
 }
 
-@Composable
-private fun PhotoCaptureStep(
-    photoPath: String?,
-    isSavingPhoto: Boolean,
-    availableShedCount: Int,
-    onTakePhotoClick: () -> Unit,
-    onPickPhotoClick: () -> Unit,
-    onContinueClick: () -> Unit,
-    onSkipPhotoClick: () -> Unit,
-) {
-    val botanical = LocalBotanicalColors.current
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .navigationBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            JournalCard(
-                accentColor = MaterialTheme.colorScheme.primary,
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        text = "Snap or pick a plant photo",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = if (availableShedCount > 0) {
-                            "Gemini 4 Neon will identify the plant, check visible health, and build a budget-first care plan prioritizing your $availableShedCount available shed supplies."
-                        } else {
-                            "Gemini 4 Neon will identify the plant, check visible health, and build a seasonal care plan tailored to your property."
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-
-            JournalCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-            ) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    when {
-                        isSavingPhoto -> {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                CircularProgressIndicator()
-                                Text(
-                                    text = "Preparing plant photo...",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-
-                        !photoPath.isNullOrBlank() -> {
-                            AsyncImage(
-                                model = File(photoPath),
-                                contentDescription = "Selected plant photo",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = botanical.floatingPillSurface,
-                                border = BorderStroke(1.dp, botanical.inkBorder),
-                                modifier = Modifier
-                                    .align(Alignment.BottomStart)
-                                    .padding(12.dp),
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Check,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                    Text(
-                                        text = "Photo ready",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                }
-                            }
-                        }
-
-                        else -> {
-                            BotanicalEmptyState(
-                                illustration = BotanicalIllustration.BOTANICAL_SPRIG,
-                                title = "No photo yet",
-                                subtitle = "Capture leaves, blooms, or fruit in natural light for the most accurate identification.",
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        }
-                    }
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                FilledTonalButton(
-                    onClick = onTakePhotoClick,
-                    enabled = !isSavingPhoto,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.PhotoCamera,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(if (photoPath == null) "Take Photo" else "Retake")
-                }
-
-                OutlinedButton(
-                    onClick = onPickPhotoClick,
-                    enabled = !isSavingPhoto,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.PhotoLibrary,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(if (photoPath == null) "Photo Picker" else "Choose Other")
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Button(
-                onClick = onContinueClick,
-                enabled = !photoPath.isNullOrBlank() && !isSavingPhoto,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text("Next: Pin on Map")
-                Spacer(modifier = Modifier.width(8.dp))
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-
-            if (photoPath.isNullOrBlank()) {
-                TextButton(
-                    onClick = onSkipPhotoClick,
-                    enabled = !isSavingPhoto,
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                ) {
-                    Text("Skip photo & enter manually")
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PinOnMapStep(
-    property: PropertyEntity?,
-    existingPlants: List<nz.brewjunk.gardencontrol.data.local.PlantWithDueCount>,
-    draftPin: NormalizedMapPoint?,
-    peekSatellite: Boolean,
-    hasPhoto: Boolean,
-    onPlacePin: (NormalizedMapPoint) -> Unit,
-    onTogglePeekSatellite: () -> Unit,
-    onContinueClick: () -> Unit,
-    previewMapBackground: (@Composable () -> Unit)? = null,
-) {
-    val botanical = LocalBotanicalColors.current
-    val existingMarkers = remember(existingPlants) {
-        existingPlants.map { item ->
-            MapPlantMarker(
-                id = item.plant.id,
-                label = item.plant.nickname?.takeIf { it.isNotBlank() } ?: item.plant.commonName,
-                archetype = item.plant.archetype,
-                primaryColorHex = item.plant.primaryColorHex,
-                accentColorHex = item.plant.accentColorHex,
-                canopySize = item.plant.canopySize,
-                mapX = item.plant.mapX,
-                mapY = item.plant.mapY,
-                dueTaskCount = item.ownerDueTaskCount,
-            )
-        }
-    }
-
-    val mapProperty = property?.takeIf {
-        !it.cartoonMapImagePath.isNullOrBlank() ||
-            !it.satelliteImagePath.isNullOrBlank() ||
-            previewMapBackground != null
-    }
-
-    Box(modifier = Modifier.fillMaxSize()) {
-        if (mapProperty != null) {
-            // PropertyMapCanvas preserves its zoom/pan transform across draftPin taps & peekSatellite toggles
-            PropertyMapCanvas(
-                cartoonMapImagePath = mapProperty.cartoonMapImagePath,
-                satelliteImagePath = mapProperty.satelliteImagePath,
-                mapAspectRatio = mapProperty.mapAspectRatio,
-                markers = existingMarkers,
-                peekSatellite = peekSatellite,
-                draftPin = draftPin,
-                fullBleed = true,
-                overlayTopPadding = 84.dp,
-                overlayBottomPadding = 136.dp,
-                onTogglePeekSatellite = onTogglePeekSatellite,
-                onMapTap = onPlacePin,
-                previewBackground = previewMapBackground,
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else {
-            BotanicalEmptyState(
-                illustration = BotanicalIllustration.TERRACOTTA_POT,
-                title = "No map image yet",
-                subtitle = "You can still place this plant at the center of your garden and generate a map later.",
-                primaryAction = {
-                    FilledTonalButton(onClick = { onPlacePin(NormalizedMapPoint(0.5f, 0.5f)) }) {
-                        Text("Use Center Spot")
-                    }
-                },
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(bottom = 120.dp),
-            )
-        }
-
-        // Top floating instruction pill
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = botanical.floatingPillSurface,
-            border = BorderStroke(1.dp, botanical.inkBorder),
-            shadowElevation = 4.dp,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.MyLocation,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.size(18.dp),
-                )
-                Text(
-                    text = if (draftPin == null) {
-                        "Pinch to zoom or peek satellite, then tap to drop a pin"
-                    } else {
-                        "Spot pinned (${(draftPin.mapX * 100).roundToInt()}%, ${(draftPin.mapY * 100).roundToInt()}%) · Tap again to adjust"
-                    },
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-        }
-
-        // Bottom floating confirmation bar
-        JournalCard(
-            shadowElevation = 6.dp,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (draftPin != null) "Location pinned" else "Tap anywhere on map",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = if (hasPhoto) {
-                            "Next: Gemini 4 Neon plant & shed analysis"
-                        } else {
-                            "Next: Enter plant care details"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-
-                Button(
-                    onClick = onContinueClick,
-                    enabled = draftPin != null,
-                ) {
-                    Icon(
-                        imageVector = if (hasPhoto) Icons.Rounded.AutoAwesome else Icons.AutoMirrored.Rounded.ArrowForward,
-                        contentDescription = null,
-                        modifier = Modifier.size(17.dp),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(if (hasPhoto) "Analyze" else "Continue")
-                }
-            }
-        }
-    }
-}
 
 @Composable
 private fun AnalyzingStep(
@@ -869,805 +508,6 @@ private fun AnalyzingStep(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun ReviewAndSaveStep(
-    photoPath: String?,
-    property: PropertyEntity?,
-    form: AddPlantReviewForm,
-    availableShedItems: List<ShedItemEntity>,
-    isSaving: Boolean,
-    onCommonNameChange: (String) -> Unit,
-    onScientificNameChange: (String) -> Unit,
-    onNicknameChange: (String) -> Unit,
-    onSelectArchetype: (PlantArchetype) -> Unit,
-    onSelectCanopySize: (CanopySize) -> Unit,
-    onSelectPrimaryColor: (String) -> Unit,
-    onSelectAccentColor: (String) -> Unit,
-    onHealthStatusChange: (String) -> Unit,
-    onAiSummaryChange: (String) -> Unit,
-    onSunNeedsChange: (String) -> Unit,
-    onWaterNeedsChange: (String) -> Unit,
-    onSoilNeedsChange: (String) -> Unit,
-    onPruningGuideChange: (String) -> Unit,
-    onFeedingGuideChange: (String) -> Unit,
-    onToggleTaskSelected: (String) -> Unit,
-    onTaskTitleChange: (String, String) -> Unit,
-    onTaskInstructionsChange: (String, String) -> Unit,
-    onToggleTaskHandledBy: (String) -> Unit,
-    onAssignTaskShedItem: (String, ShedItemEntity?) -> Unit,
-    onRemoveTask: (String) -> Unit,
-    onAddCustomTask: () -> Unit,
-    onSavePlant: () -> Unit,
-) {
-    val botanical = LocalBotanicalColors.current
-    val primarySwatches = remember(form.primaryColorHex) {
-        (listOf(form.primaryColorHex) + CuratedPrimarySwatches)
-            .map { it.uppercase() }
-            .distinct()
-    }
-    val accentSwatches = remember(form.accentColorHex) {
-        (listOf(form.accentColorHex) + CuratedAccentSwatches)
-            .map { it.uppercase() }
-            .distinct()
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .imePadding(),
-    ) {
-        LazyColumn(
-            modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            // 1. Field-Journal Header Preview Card
-            item(key = "header_preview") {
-                JournalCard(
-                    accentColor = MaterialTheme.colorScheme.primary,
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (!photoPath.isNullOrBlank()) {
-                            AsyncImage(
-                                model = File(photoPath),
-                                contentDescription = "Captured plant photo",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .size(72.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .border(1.dp, botanical.inkBorder, RoundedCornerShape(14.dp)),
-                            )
-                        }
-
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Text(
-                                text = form.commonName.ifBlank { "Unnamed Plant" },
-                                style = MaterialTheme.typography.titleLarge,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            if (form.scientificName.isNotBlank()) {
-                                Text(
-                                    text = form.scientificName,
-                                    style = MaterialTheme.typography.bodySmall.copy(fontStyle = FontStyle.Italic),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                ) {
-                                    Text(
-                                        text = form.healthStatus.ifBlank { "Healthy" },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                    )
-                                }
-                                form.confidence?.let { conf ->
-                                    Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = MaterialTheme.colorScheme.tertiaryContainer,
-                                    ) {
-                                        Text(
-                                            text = "${(conf * 100).roundToInt()}% AI match",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        PlantMarkerCanvas(
-                            archetype = form.archetype,
-                            primaryColorHex = form.primaryColorHex,
-                            accentColorHex = form.accentColorHex,
-                            canopySize = form.canopySize,
-                            enableBreezeSway = false,
-                        )
-                    }
-                }
-            }
-
-            // 2. Identity Fields
-            item(key = "identity_fields") {
-                JournalCard {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Text(
-                            text = "Plant Identity",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        OutlinedTextField(
-                            value = form.commonName,
-                            onValueChange = onCommonNameChange,
-                            label = { Text("Common Name *") },
-                            placeholder = { Text("e.g., Meyer Lemon") },
-                            isError = form.commonNameError != null,
-                            supportingText = form.commonNameError?.let { err -> { Text(err) } },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        OutlinedTextField(
-                            value = form.scientificName,
-                            onValueChange = onScientificNameChange,
-                            label = { Text("Scientific Name") },
-                            placeholder = { Text("e.g., Citrus × meyeri") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        OutlinedTextField(
-                            value = form.nickname,
-                            onValueChange = onNicknameChange,
-                            label = { Text("Nickname (Optional)") },
-                            placeholder = { Text("e.g., Deck Lemon Tree") },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                }
-            }
-
-            // 3. Map Marker Appearance (Archetype, Canopy Size, Swatches)
-            item(key = "marker_appearance") {
-                JournalCard {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Text(
-                            text = "Map Marker Style",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            items(PlantArchetype.entries) { archetype ->
-                                val selected = form.archetype == archetype
-                                Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.primaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.surfaceContainerLow
-                                    },
-                                    border = BorderStroke(
-                                        width = if (selected) 1.5.dp else 1.dp,
-                                        color = if (selected) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            botanical.inkBorder
-                                        },
-                                    ),
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .clickable { onSelectArchetype(archetype) },
-                                ) {
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                                    ) {
-                                        PlantMarkerCanvas(
-                                            archetype = archetype,
-                                            primaryColorHex = form.primaryColorHex,
-                                            accentColorHex = form.accentColorHex,
-                                            canopySize = CanopySize.SMALL,
-                                            enableBreezeSway = false,
-                                        )
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        Text(
-                                            text = archetype.displayLabel(),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = if (selected) {
-                                                MaterialTheme.colorScheme.onPrimaryContainer
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurfaceVariant
-                                            },
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = "Canopy:",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            CanopySize.entries.forEach { size ->
-                                FilterChip(
-                                    selected = form.canopySize == size,
-                                    onClick = { onSelectCanopySize(size) },
-                                    label = {
-                                        Text(
-                                            size.name.lowercase(Locale.US)
-                                                .replaceFirstChar { it.uppercase() },
-                                        )
-                                    },
-                                )
-                            }
-                        }
-
-                        ColorSwatchRow(
-                            title = "Foliage / Primary Color",
-                            swatches = primarySwatches,
-                            selectedHex = form.primaryColorHex,
-                            onSelectHex = onSelectPrimaryColor,
-                        )
-                        ColorSwatchRow(
-                            title = "Fruit / Bloom Accent",
-                            swatches = accentSwatches,
-                            selectedHex = form.accentColorHex,
-                            onSelectHex = onSelectAccentColor,
-                        )
-                    }
-                }
-            }
-
-            // 4. Care Guide Card
-            item(key = "care_guide") {
-                JournalCard {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Text(
-                            text = "Botanical Care Notes",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        OutlinedTextField(
-                            value = form.healthStatus,
-                            onValueChange = onHealthStatusChange,
-                            label = { Text("Visible Health") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        OutlinedTextField(
-                            value = form.aiSummary,
-                            onValueChange = onAiSummaryChange,
-                            label = { Text("Field Summary") },
-                            minLines = 2,
-                            maxLines = 4,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            OutlinedTextField(
-                                value = form.sunNeeds,
-                                onValueChange = onSunNeedsChange,
-                                label = { Text("Sun") },
-                                modifier = Modifier.weight(1f),
-                            )
-                            OutlinedTextField(
-                                value = form.waterNeeds,
-                                onValueChange = onWaterNeedsChange,
-                                label = { Text("Water") },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                        OutlinedTextField(
-                            value = form.soilNeeds,
-                            onValueChange = onSoilNeedsChange,
-                            label = { Text("Soil") },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        OutlinedTextField(
-                            value = form.pruningGuide,
-                            onValueChange = onPruningGuideChange,
-                            label = { Text("Pruning Routine") },
-                            minLines = 2,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        OutlinedTextField(
-                            value = form.feedingGuide,
-                            onValueChange = onFeedingGuideChange,
-                            label = { Text("Budget-First Feeding Guide") },
-                            minLines = 2,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                }
-            }
-
-            // 5. Suggested Care Tasks Section Header
-            item(key = "tasks_header") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Suggested Care Timetable",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onBackground,
-                        )
-                        Text(
-                            text = "Toggle tasks, swap shed items, or adjust owner/tenant tags before saving.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    FilledTonalButton(
-                        onClick = onAddCustomTask,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Add,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Add Task")
-                    }
-                }
-            }
-
-            // 6. Editable Task Cards
-            items(form.tasks, key = { it.localId }) { task ->
-                EditableCareTaskCard(
-                    task = task,
-                    availableShedItems = availableShedItems,
-                    showTenantToggle = property?.propertyType == PropertyType.RENTAL ||
-                        task.handledBy == HandledBy.TENANT,
-                    onToggleSelected = { onToggleTaskSelected(task.localId) },
-                    onTitleChange = { onTaskTitleChange(task.localId, it) },
-                    onInstructionsChange = { onTaskInstructionsChange(task.localId, it) },
-                    onToggleHandledBy = { onToggleTaskHandledBy(task.localId) },
-                    onAssignShedItem = { onAssignTaskShedItem(task.localId, it) },
-                    onRemove = { onRemoveTask(task.localId) },
-                )
-            }
-
-            item(key = "bottom_spacer") {
-                Spacer(modifier = Modifier.height(8.dp))
-            }
-        }
-
-        // Persistent Save Bar
-        Surface(
-            color = botanical.paperCard,
-            border = BorderStroke(1.dp, botanical.inkBorder),
-            shadowElevation = 6.dp,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                val activeTaskCount = form.tasks.count { it.isSelected && it.title.isNotBlank() }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = form.commonName.ifBlank { "Ready to plant" },
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = "$activeTaskCount scheduled ${if (activeTaskCount == 1) "task" else "tasks"}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-
-                Button(
-                    onClick = onSavePlant,
-                    enabled = !isSaving,
-                ) {
-                    if (isSaving) {
-                        CircularProgressIndicator(
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Saving...")
-                    } else {
-                        Icon(
-                            imageVector = Icons.Rounded.Check,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Save to Map")
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ColorSwatchRow(
-    title: String,
-    swatches: List<String>,
-    selectedHex: String,
-    onSelectHex: (String) -> Unit,
-) {
-    val botanical = LocalBotanicalColors.current
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(swatches) { hex ->
-                val isSelected = hex.equals(selectedHex, ignoreCase = true)
-                val color = parseHexColor(hex, Color(0xFF4CAF50))
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(color)
-                        .border(
-                            width = if (isSelected) 2.5.dp else 1.dp,
-                            color = if (isSelected) {
-                                MaterialTheme.colorScheme.onSurface
-                            } else {
-                                botanical.inkBorder
-                            },
-                            shape = CircleShape,
-                        )
-                        .clickable { onSelectHex(hex) },
-                ) {
-                    if (isSelected) {
-                        Icon(
-                            imageVector = Icons.Rounded.Check,
-                            contentDescription = "Selected color",
-                            tint = if (color.luminance() > 0.5f) {
-                                Color(0xFF1E2920)
-                            } else {
-                                Color.White
-                            },
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun EditableCareTaskCard(
-    task: EditableCareTask,
-    availableShedItems: List<ShedItemEntity>,
-    showTenantToggle: Boolean,
-    onToggleSelected: () -> Unit,
-    onTitleChange: (String) -> Unit,
-    onInstructionsChange: (String) -> Unit,
-    onToggleHandledBy: () -> Unit,
-    onAssignShedItem: (ShedItemEntity?) -> Unit,
-    onRemove: () -> Unit,
-) {
-    val botanical = LocalBotanicalColors.current
-    var showShedMenu by remember { mutableStateOf(false) }
-
-    val matchedItem = remember(task.matchedShedItemId, availableShedItems) {
-        task.matchedShedItemId?.let { id -> availableShedItems.firstOrNull { it.id == id } }
-    }
-    val accentColor = when {
-        !task.isSelected -> botanical.inkBorder
-        matchedItem != null -> MaterialTheme.colorScheme.primary
-        task.requiresPurchase -> botanical.terracottaAccent
-        else -> botanical.marigoldAccent
-    }
-
-    JournalCard(
-        accentColor = accentColor,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Checkbox(
-                    checked = task.isSelected,
-                    onCheckedChange = { onToggleSelected() },
-                )
-                OutlinedTextField(
-                    value = task.title,
-                    onValueChange = onTitleChange,
-                    label = { Text("Task Title") },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f),
-                )
-                IconButton(onClick = onRemove) {
-                    Icon(
-                        imageVector = Icons.Outlined.DeleteOutline,
-                        contentDescription = "Remove task",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-
-            OutlinedTextField(
-                value = task.instructions,
-                onValueChange = onInstructionsChange,
-                label = { Text("Instructions") },
-                minLines = 2,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 8.dp, end = 8.dp),
-            )
-
-            // Metadata chips: Type, Recurrence, Owner/Tenant
-            FlowRow(
-                modifier = Modifier.padding(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                ) {
-                    Text(
-                        text = task.taskType.displayLabel(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    )
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Schedule,
-                            contentDescription = null,
-                            modifier = Modifier.size(13.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            text = TaskScheduleCalculator.formatRecurrenceSummary(
-                                recurrenceType = task.recurrenceType,
-                                intervalDays = task.intervalDays,
-                                activeMonths = task.activeMonths,
-                            ),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-
-                if (showTenantToggle) {
-                    val isTenant = task.handledBy == HandledBy.TENANT
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (isTenant) {
-                            MaterialTheme.colorScheme.secondaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
-                        },
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable(onClick = onToggleHandledBy),
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Person,
-                                contentDescription = null,
-                                modifier = Modifier.size(13.dp),
-                                tint = if (isTenant) {
-                                    MaterialTheme.colorScheme.onSecondaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                            )
-                            Text(
-                                text = if (isTenant) "Tenant" else "Owner",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (isTenant) {
-                                    MaterialTheme.colorScheme.onSecondaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Budget-First Shed Match / Purchase Flag Row
-            Box(modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)) {
-                val badgeBg = when {
-                    matchedItem != null -> MaterialTheme.colorScheme.primaryContainer
-                    task.requiresPurchase -> MaterialTheme.colorScheme.secondaryContainer
-                    else -> MaterialTheme.colorScheme.surfaceContainerLow
-                }
-                val badgeFg = when {
-                    matchedItem != null -> MaterialTheme.colorScheme.onPrimaryContainer
-                    task.requiresPurchase -> MaterialTheme.colorScheme.onSecondaryContainer
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                }
-                val badgeIcon = when {
-                    matchedItem != null -> Icons.Outlined.Inventory2
-                    task.requiresPurchase -> Icons.Outlined.ShoppingBag
-                    else -> Icons.Outlined.Inventory2
-                }
-                val badgeLabel = when {
-                    matchedItem != null -> {
-                        val stockPrefix = if (matchedItem.stockStatus == StockStatus.LOW) {
-                            "Low in Shed"
-                        } else {
-                            "In Shed"
-                        }
-                        "$stockPrefix: ${matchedItem.name}"
-                    }
-                    task.requiresPurchase -> "Purchase Needed"
-                    else -> "DIY / No product needed"
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = badgeBg,
-                    border = BorderStroke(1.dp, botanical.inkBorder.copy(alpha = 0.7f)),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable(enabled = availableShedItems.isNotEmpty() || matchedItem != null) {
-                            showShedMenu = true
-                        },
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    ) {
-                        Icon(
-                            imageVector = badgeIcon,
-                            contentDescription = null,
-                            tint = badgeFg,
-                            modifier = Modifier.size(15.dp),
-                        )
-                        Text(
-                            text = badgeLabel,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = badgeFg,
-                        )
-                        if (availableShedItems.isNotEmpty() || matchedItem != null) {
-                            Icon(
-                                imageVector = Icons.Rounded.KeyboardArrowDown,
-                                contentDescription = "Change shed item",
-                                tint = badgeFg,
-                                modifier = Modifier.size(15.dp),
-                            )
-                        }
-                    }
-                }
-
-                DropdownMenu(
-                    expanded = showShedMenu,
-                    onDismissRequest = { showShedMenu = false },
-                    containerColor = botanical.paperCard,
-                ) {
-                    DropdownMenuItem(
-                        text = { Text("No shed item (DIY / manual)") },
-                        onClick = {
-                            showShedMenu = false
-                            onAssignShedItem(null)
-                        },
-                    )
-                    if (availableShedItems.isNotEmpty()) {
-                        HorizontalDivider(color = botanical.inkBorder)
-                        availableShedItems.forEach { item ->
-                            DropdownMenuItem(
-                                text = {
-                                    Column {
-                                        Text(
-                                            text = item.name,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.Medium,
-                                        )
-                                        val detail = listOfNotNull(
-                                            if (item.stockStatus == StockStatus.LOW) "Low stock" else "In stock",
-                                            item.activeIngredientsOrNpk?.takeIf { it.isNotBlank() },
-                                        ).joinToString(" · ")
-                                        Text(
-                                            text = detail,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                },
-                                onClick = {
-                                    showShedMenu = false
-                                    onAssignShedItem(item)
-                                },
-                            )
-                        }
-                    }
-                }
-            }
-
-            if (matchedItem == null && task.requiresPurchase && !task.suggestedProductNote.isNullOrBlank()) {
-                Text(
-                    text = "Why buy: ${task.suggestedProductNote}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.padding(horizontal = 10.dp),
-                )
-            }
-        }
-    }
-}
 
 private val PreviewProperty = PropertyEntity(
     id = 1L,
@@ -1698,7 +538,7 @@ private val PreviewShedItems = listOf(
 
 private val PreviewReviewForm = AddPlantReviewForm(
     commonName = "Meyer Lemon",
-    scientificName = "Citrus × meyeri",
+    scientificName = "Citrus Ã— meyeri",
     archetype = PlantArchetype.FRUIT_TREE,
     primaryColorHex = "#388E3C",
     accentColorHex = "#FDD835",
@@ -1706,9 +546,9 @@ private val PreviewReviewForm = AddPlantReviewForm(
     sunNeeds = "Full sun (6+ hrs), sheltered from frost",
     waterNeeds = "Deep water twice weekly in summer",
     soilNeeds = "Free-draining slightly acidic loam",
-    pruningGuide = "Lightly shape after harvest in late spring (Oct–Nov).",
+    pruningGuide = "Lightly shape after harvest in late spring (Octâ€“Nov).",
     feedingGuide = "Feed with your in-stock Nitrophoska Extra in spring and late summer.",
-    healthStatus = "Healthy · Slight yellowing on lower leaves",
+    healthStatus = "Healthy Â· Slight yellowing on lower leaves",
     aiSummary = "Established Meyer lemon tree showing good canopy vigor for a Christchurch garden.",
     confidence = 0.94f,
     tasks = listOf(
@@ -1769,28 +609,7 @@ private fun AddPlantPhotoStepLightPreview() {
             onProceedFromPin = {},
             onRetryAnalysis = {},
             onContinueManually = {},
-            onCommonNameChange = {},
-            onScientificNameChange = {},
-            onNicknameChange = {},
-            onSelectArchetype = {},
-            onSelectCanopySize = {},
-            onSelectPrimaryColor = {},
-            onSelectAccentColor = {},
-            onHealthStatusChange = {},
-            onAiSummaryChange = {},
-            onSunNeedsChange = {},
-            onWaterNeedsChange = {},
-            onSoilNeedsChange = {},
-            onPruningGuideChange = {},
-            onFeedingGuideChange = {},
-            onToggleTaskSelected = {},
-            onTaskTitleChange = { _, _ -> },
-            onTaskInstructionsChange = { _, _ -> },
-            onToggleTaskHandledBy = {},
-            onAssignTaskShedItem = { _, _ -> },
-            onRemoveTask = {},
-            onAddCustomTask = {},
-            onSavePlant = {},
+            reviewCallbacks = AddPlantReviewCallbacks(),
             onDismissError = {},
         )
     }
@@ -1818,28 +637,7 @@ private fun AddPlantPinStepLightPreview() {
             onProceedFromPin = {},
             onRetryAnalysis = {},
             onContinueManually = {},
-            onCommonNameChange = {},
-            onScientificNameChange = {},
-            onNicknameChange = {},
-            onSelectArchetype = {},
-            onSelectCanopySize = {},
-            onSelectPrimaryColor = {},
-            onSelectAccentColor = {},
-            onHealthStatusChange = {},
-            onAiSummaryChange = {},
-            onSunNeedsChange = {},
-            onWaterNeedsChange = {},
-            onSoilNeedsChange = {},
-            onPruningGuideChange = {},
-            onFeedingGuideChange = {},
-            onToggleTaskSelected = {},
-            onTaskTitleChange = { _, _ -> },
-            onTaskInstructionsChange = { _, _ -> },
-            onToggleTaskHandledBy = {},
-            onAssignTaskShedItem = { _, _ -> },
-            onRemoveTask = {},
-            onAddCustomTask = {},
-            onSavePlant = {},
+            reviewCallbacks = AddPlantReviewCallbacks(),
             onDismissError = {},
             previewMapBackground = { MockCartoonGardenCanvas() },
         )
@@ -1869,28 +667,7 @@ private fun AddPlantReviewLightPreview() {
             onProceedFromPin = {},
             onRetryAnalysis = {},
             onContinueManually = {},
-            onCommonNameChange = {},
-            onScientificNameChange = {},
-            onNicknameChange = {},
-            onSelectArchetype = {},
-            onSelectCanopySize = {},
-            onSelectPrimaryColor = {},
-            onSelectAccentColor = {},
-            onHealthStatusChange = {},
-            onAiSummaryChange = {},
-            onSunNeedsChange = {},
-            onWaterNeedsChange = {},
-            onSoilNeedsChange = {},
-            onPruningGuideChange = {},
-            onFeedingGuideChange = {},
-            onToggleTaskSelected = {},
-            onTaskTitleChange = { _, _ -> },
-            onTaskInstructionsChange = { _, _ -> },
-            onToggleTaskHandledBy = {},
-            onAssignTaskShedItem = { _, _ -> },
-            onRemoveTask = {},
-            onAddCustomTask = {},
-            onSavePlant = {},
+            reviewCallbacks = AddPlantReviewCallbacks(),
             onDismissError = {},
         )
     }
@@ -1923,28 +700,7 @@ private fun AddPlantReviewDarkPreview() {
             onProceedFromPin = {},
             onRetryAnalysis = {},
             onContinueManually = {},
-            onCommonNameChange = {},
-            onScientificNameChange = {},
-            onNicknameChange = {},
-            onSelectArchetype = {},
-            onSelectCanopySize = {},
-            onSelectPrimaryColor = {},
-            onSelectAccentColor = {},
-            onHealthStatusChange = {},
-            onAiSummaryChange = {},
-            onSunNeedsChange = {},
-            onWaterNeedsChange = {},
-            onSoilNeedsChange = {},
-            onPruningGuideChange = {},
-            onFeedingGuideChange = {},
-            onToggleTaskSelected = {},
-            onTaskTitleChange = { _, _ -> },
-            onTaskInstructionsChange = { _, _ -> },
-            onToggleTaskHandledBy = {},
-            onAssignTaskShedItem = { _, _ -> },
-            onRemoveTask = {},
-            onAddCustomTask = {},
-            onSavePlant = {},
+            reviewCallbacks = AddPlantReviewCallbacks(),
             onDismissError = {},
         )
     }

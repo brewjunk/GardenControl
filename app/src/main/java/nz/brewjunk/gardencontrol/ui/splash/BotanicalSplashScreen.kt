@@ -54,6 +54,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -211,6 +212,7 @@ private fun SplashVideoLayer(
     val currentOnVideoFailed by rememberUpdatedState(onVideoFailed)
 
     var isVideoVisible by remember { mutableStateOf(false) }
+    val resources = LocalResources.current
     val videoAlpha by animateFloatAsState(
         targetValue = if (isVideoVisible) 1f else 0f,
         animationSpec = tween(durationMillis = 160),
@@ -279,7 +281,7 @@ private fun SplashVideoLayer(
                             val player = MediaPlayer()
                             mediaPlayerRef[0] = player
 
-                            context.resources.openRawResourceFd(R.raw.splash_garden_house).use { afd ->
+                            resources.openRawResourceFd(R.raw.splash_garden_house).use { afd ->
                                 player.setDataSource(
                                     afd.fileDescriptor,
                                     afd.startOffset,

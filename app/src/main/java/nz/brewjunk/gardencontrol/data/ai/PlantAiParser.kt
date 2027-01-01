@@ -262,17 +262,39 @@ internal fun seasonForMonth(hemisphere: String, month: Int): String {
     }
 }
 
+private data class PromptContextPreamble(
+    val safeMonth: Int,
+    val monthName: String,
+    val season: String,
+    val eligibleShedItems: List<ShedItemEntity>,
+)
+
+private fun buildPromptContextPreamble(
+    currentMonth: Int,
+    hemisphere: String,
+    availableShedItems: List<ShedItemEntity>,
+): PromptContextPreamble {
+    val safeMonth = currentMonth.coerceIn(1, 12)
+    return PromptContextPreamble(
+        safeMonth = safeMonth,
+        monthName = MonthNames[safeMonth - 1],
+        season = seasonForMonth(hemisphere, safeMonth),
+        eligibleShedItems = availableShedItems.filter {
+            it.stockStatus == StockStatus.IN_STOCK || it.stockStatus == StockStatus.LOW
+        },
+    )
+}
+
 /**
  * Pure Kotlin prompt builder injecting hemisphere, climate, month/season, tenant-handled tasks,
  * and eligible (`IN_STOCK` and `LOW`) shed items with their active ingredients / NPK ratios.
  */
 fun buildPlantAnalysisPrompt(context: PlantAnalysisContext): String {
-    val safeMonth = context.currentMonth.coerceIn(1, 12)
-    val monthName = MonthNames[safeMonth - 1]
-    val season = seasonForMonth(context.hemisphere, safeMonth)
-    val eligibleShedItems = context.availableShedItems.filter {
-        it.stockStatus == StockStatus.IN_STOCK || it.stockStatus == StockStatus.LOW
-    }
+    val (safeMonth, monthName, season, eligibleShedItems) = buildPromptContextPreamble(
+        currentMonth = context.currentMonth,
+        hemisphere = context.hemisphere,
+        availableShedItems = context.availableShedItems,
+    )
     val effectiveTenantTasks = if (context.propertyType == PropertyType.RENTAL) {
         context.tenantHandledTasks
     } else {
@@ -454,12 +476,11 @@ fun parsePlantAnalysisResponse(
  * property hemisphere/climate/month, and eligible (`IN_STOCK` / `LOW`) shed items.
  */
 fun buildHealthRecheckPrompt(context: PlantHealthRecheckContext): String {
-    val safeMonth = context.currentMonth.coerceIn(1, 12)
-    val monthName = MonthNames[safeMonth - 1]
-    val season = seasonForMonth(context.hemisphere, safeMonth)
-    val eligibleShedItems = context.availableShedItems.filter {
-        it.stockStatus == StockStatus.IN_STOCK || it.stockStatus == StockStatus.LOW
-    }
+    val (safeMonth, monthName, season, eligibleShedItems) = buildPromptContextPreamble(
+        currentMonth = context.currentMonth,
+        hemisphere = context.hemisphere,
+        availableShedItems = context.availableShedItems,
+    )
 
     return buildString {
         appendLine("Re-check the health of this existing garden plant from the new photo. Compare what you see with its previous notes and return practical, budget-first advice matching the JSON schema.")

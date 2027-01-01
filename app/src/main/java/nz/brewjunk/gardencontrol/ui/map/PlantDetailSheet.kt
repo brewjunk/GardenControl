@@ -274,43 +274,10 @@ internal fun PlantDetailSheetBody(
         }
 
         AnimatedVisibility(visible = healthRecheckError != null) {
-            JournalCard(
-                containerColor = MaterialTheme.colorScheme.errorContainer,
-                borderColor = MaterialTheme.colorScheme.error.copy(alpha = 0.35f),
-                cornerRadius = 16.dp,
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.ErrorOutline,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Text(
-                        text = healthRecheckError.orEmpty(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.weight(1f),
-                    )
-                    IconButton(
-                        onClick = onDismissHealthRecheckError,
-                        modifier = Modifier.size(28.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = "Dismiss error",
-                            tint = MaterialTheme.colorScheme.onErrorContainer,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
-                }
-            }
+            nz.brewjunk.gardencontrol.ui.components.InlineErrorBanner(
+                message = healthRecheckError.orEmpty(),
+                onDismiss = onDismissHealthRecheckError,
+            )
         }
 
         // 2. Species & Health header

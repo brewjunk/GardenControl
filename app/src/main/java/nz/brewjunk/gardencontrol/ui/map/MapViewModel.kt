@@ -40,6 +40,7 @@ import nz.brewjunk.gardencontrol.data.repository.PropertyRepository
 import nz.brewjunk.gardencontrol.data.repository.ScheduleRepository
 import nz.brewjunk.gardencontrol.data.repository.ShedRepository
 import nz.brewjunk.gardencontrol.di.AppContainer
+import nz.brewjunk.gardencontrol.di.createViewModelFactory
 import nz.brewjunk.gardencontrol.domain.AerialTileProvider
 import nz.brewjunk.gardencontrol.domain.NormalizedMapPoint
 import nz.brewjunk.gardencontrol.domain.PixelCropRect
@@ -145,27 +146,29 @@ data class MapUiState(
     val selectedPlantId: Long? = null,
     val selectedPlantDetail: PlantDetailRecord? = null,
     val shedItems: List<ShedItemEntity> = emptyList(),
-    val movingPlant: PlantEntity? = null,
-    val moveDraftPin: NormalizedMapPoint? = null,
-    val plantPendingDelete: PlantEntity? = null,
-    val isAddingPlantPhoto: Boolean = false,
-    val isRecheckingHealth: Boolean = false,
-    val healthRecheckError: String? = null,
-    val peekSatellite: Boolean = false,
-    val isImportingSatellite: Boolean = false,
-    val isGeneratingCartoonMap: Boolean = false,
-    val mapGenerationError: String? = null,
-    val statusMessage: String? = null,
-    val propertyEditor: PropertyFormState? = null,
-    val propertyPendingDelete: PropertyEntity? = null,
-    val aerialFinder: AerialFinderUiState = AerialFinderUiState(),
-    val errorMessage: String? = null,
+    val overlay: MapOverlayTransientState = MapOverlayTransientState(),
 ) {
+    val movingPlant: PlantEntity? get() = overlay.movingPlant
+    val moveDraftPin: NormalizedMapPoint? get() = overlay.moveDraftPin
+    val plantPendingDelete: PlantEntity? get() = overlay.plantPendingDelete
+    val isAddingPlantPhoto: Boolean get() = overlay.isAddingPlantPhoto
+    val isRecheckingHealth: Boolean get() = overlay.isRecheckingHealth
+    val healthRecheckError: String? get() = overlay.healthRecheckError
+    val peekSatellite: Boolean get() = overlay.peekSatellite
+    val isImportingSatellite: Boolean get() = overlay.isImportingSatellite
+    val isGeneratingCartoonMap: Boolean get() = overlay.isGeneratingCartoonMap
+    val mapGenerationError: String? get() = overlay.mapGenerationError
+    val statusMessage: String? get() = overlay.statusMessage
+    val propertyEditor: PropertyFormState? get() = overlay.propertyEditor
+    val propertyPendingDelete: PropertyEntity? get() = overlay.propertyPendingDelete
+    val aerialFinder: AerialFinderUiState get() = overlay.aerialFinder
+    val errorMessage: String? get() = overlay.errorMessage
+
     val activePropertyTenantTasks: Set<TaskType>
         get() = GardenJsonCodec.decodeTaskTypes(activeProperty?.tenantHandledTasksJson)
 }
 
-private data class MapOverlayTransientState(
+data class MapOverlayTransientState(
     val movingPlant: PlantEntity? = null,
     val moveDraftPin: NormalizedMapPoint? = null,
     val plantPendingDelete: PlantEntity? = null,
@@ -277,21 +280,7 @@ class MapViewModel(
             selectedPlantId = validSelectedPlantId,
             selectedPlantDetail = validDetail,
             shedItems = shedItems,
-            movingPlant = transient.movingPlant,
-            moveDraftPin = transient.moveDraftPin,
-            plantPendingDelete = transient.plantPendingDelete,
-            isAddingPlantPhoto = transient.isAddingPlantPhoto,
-            isRecheckingHealth = transient.isRecheckingHealth,
-            healthRecheckError = transient.healthRecheckError,
-            peekSatellite = transient.peekSatellite && canPeek,
-            isImportingSatellite = transient.isImportingSatellite,
-            isGeneratingCartoonMap = transient.isGeneratingCartoonMap,
-            mapGenerationError = transient.mapGenerationError,
-            statusMessage = transient.statusMessage,
-            propertyEditor = transient.propertyEditor,
-            propertyPendingDelete = transient.propertyPendingDelete,
-            aerialFinder = transient.aerialFinder,
-            errorMessage = transient.errorMessage,
+            overlay = transient.copy(peekSatellite = transient.peekSatellite && canPeek),
         )
     }.stateIn(
         scope = viewModelScope,
@@ -1335,23 +1324,17 @@ class MapViewModel(
 
     companion object {
         fun factory(container: AppContainer): ViewModelProvider.Factory =
-            object : ViewModelProvider.Factory {
-                @Suppress("UNCHECKED_CAST")
-                override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                    require(modelClass.isAssignableFrom(MapViewModel::class.java)) {
-                        "Unknown ViewModel class: ${modelClass.name}"
-                    }
-                    return MapViewModel(
-                        propertyRepository = container.propertyRepository,
-                        plantRepository = container.plantRepository,
-                        scheduleRepository = container.scheduleRepository,
-                        shedRepository = container.shedRepository,
-                        imageStore = container.imageStore,
-                        mapCartoonizerService = container.mapCartoonizerService,
-                        plantAiService = container.plantAiService,
-                        aerialTileFetcher = container.aerialTileFetcher,
-                    ) as T
-                }
+            createViewModelFactory {
+                MapViewModel(
+                    propertyRepository = container.propertyRepository,
+                    plantRepository = container.plantRepository,
+                    scheduleRepository = container.scheduleRepository,
+                    shedRepository = container.shedRepository,
+                    imageStore = container.imageStore,
+                    mapCartoonizerService = container.mapCartoonizerService,
+                    plantAiService = container.plantAiService,
+                    aerialTileFetcher = container.aerialTileFetcher,
+                )
             }
     }
 }
