@@ -16,6 +16,7 @@
   - `ui/plant/`: `AddPlantFlowScreen.kt`, `AddPlantViewModel.kt`
   - `ui/schedule/`: `AddTaskDialog.kt`, `ReminderSettingsSheet.kt`, `ScheduleScreen.kt`, `ScheduleViewModel.kt`
   - `ui/shed/`: `ShedScreen.kt`, `ShedViewModel.kt`
+  - `ui/splash/`: `BotanicalSplashScreen.kt`
   - `ui/theme/`: `Color.kt`, `Theme.kt`, `Type.kt`
 - `test/`: `ExampleUnitTest.kt`
   - `data/ai/`: `PlantAiServiceTest.kt`, `ShedAiServiceTest.kt`
